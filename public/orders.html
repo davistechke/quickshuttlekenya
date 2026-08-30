@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Orders &amp; Boarding</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+document.getElementById('shell').innerHTML = renderSidebar('orders') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Orders &amp; Boarding</h1>
+        <div class="desc">Select a trip, book passengers, and check them in</div>
+      </div>
+      <select id="tripSelect" style="width:340px"></select>
+    </div>
+
+    <div id="content"></div>
+  </main>
+`;
+
+let trips = [];
+let currentTrip = null;
+let selectedSeat = null;
+
+async function init() {
+  trips = await api('/trips?status=scheduled');
+  const sel = document.getElementById('tripSelect');
+  if (!trips.length) {
+    sel.innerHTML = '<option value="">No scheduled trips — create one on the Trips page</option>';
+    document.getElementById('content').innerHTML = '<div class="panel"><div class="empty-state">No scheduled trips yet.</div></div>';
+    return;
+  }
+  sel.innerHTML = trips.map(t => `<option value="${t.id}">${t.from_place} → ${t.destination} · ${t.departure_date} ${t.departure_time} · ${t.car_model}</option>`).join('');
+
+  const params = new URLSearchParams(window.location.search);
+  const preselect = params.get('trip');
+  if (preselect && trips.some(t => String(t.id) === preselect)) sel.value = preselect;
+
+  sel.addEventListener('change', () => loadTrip(sel.value));
+  loadTrip(sel.value);
+}
+
+async function loadTrip(id) {
+  if (!id) return;
+  currentTrip = await api(`/trips/${id}`);
+  selectedSeat = null;
+  render();
+}
+
+function render() {
+  const t = currentTrip;
+  const seatMap = buildSeatMap(t);
+  document.getElementById('content').innerHTML = `
+    <div class="stat-grid">
+      <div class="stat"><div class="label">Route</div><div class="value" style="font-size:16px">${t.from_place} → ${t.destination}</div></div>
+      <div class="stat"><div class="label">Departure</div><div class="value" style="font-size:16px">${t.departure_date} · ${t.departure_time}</div></div>
+      <div class="stat"><div class="label">Fare</div><div class="value">${fmtMoney(t.fare_amount)}</div></div>
+      <div class="stat"><div class="label">Seats Filled</div><div class="value">${t.bookings.filter(b=>b.payment_status!=='cancelled').length}/${t.total_seats}</div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start">
+      <div class="panel panel-pad">
+        <h3 style="font-size:13px;color:var(--muted);margin-bottom:14px">New Booking</h3>
+        <div class="field">
+          <label>Seat</label>
+          <div class="seat-map">${seatMap}</div>
+          <div style="font-size:12px;color:var(--muted)">Selected seat: <span class="mono" id="selectedSeatLabel">none</span></div>
+        </div>
+        <form id="bookingForm">
+          <div class="field">
+            <label>Customer Name</label>
+            <input id="b_name" required placeholder="Full name">
+          </div>
+          <div class="field">
+            <label>Phone</label>
+            <input id="b_phone" placeholder="07xx xxx xxx">
+          </div>
+          <div class="field">
+            <label>Fare Amount (KSh)</label>
+            <input type="number" id="b_fare" min="0" step="1" value="${t.fare_amount}" required>
+          </div>
+          <div class="field">
+            <label>Payment Method</label>
+            <div class="pay-method-row">
+              <label class="pay-method-opt"><input type="radio" name="b_paymethod" value="cash" checked> Cash</label>
+              <label class="pay-method-opt"><input type="radio" name="b_paymethod" value="mpesa"> M-Pesa prompt</label>
+            </div>
+            <div id="b_mpesaHint" style="display:none;color:var(--muted);font-size:12px;margin-top:6px">
+              Sends an STK push to the phone number above — the customer enters their M-Pesa PIN to pay.
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%" id="bookSubmitBtn">Confirm Booking</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3>Boarding List</h3></div>
+        ${renderBoardingList(t)}
+      </div>
+    </div>
+  `;
+  document.getElementById('bookingForm').addEventListener('submit', submitBooking);
+  document.querySelectorAll('input[name="b_paymethod"]').forEach(r => r.addEventListener('change', () => {
+    document.getElementById('b_mpesaHint').style.display = document.querySelector('input[name="b_paymethod"]:checked').value === 'mpesa' ? 'block' : 'none';
+  }));
+}
+
+function buildSeatMap(t) {
+  const byNum = {};
+  t.bookings.forEach(b => { byNum[b.seat_number] = b; });
+  let html = '';
+  for (let i = 1; i <= t.total_seats; i++) {
+    const b = byNum[i];
+    let cls = 'free';
+    if (b && b.payment_status !== 'cancelled') cls = b.boarded ? 'boarded' : 'taken';
+    if (selectedSeat === i && cls === 'free') cls += ' selected';
+    html += `<div class="seat ${cls}" onclick="selectSeat(${i}, '${cls}')" title="${b && b.payment_status !== 'cancelled' ? b.customer_name : 'Available'}">${i}</div>`;
+  }
+  return html;
+}
+
+function selectSeat(num, cls) {
+  if (cls.includes('taken') || cls.includes('boarded')) return;
+  selectedSeat = num;
+  render();
+}
+
+function renderBoardingList(t) {
+  const active = t.bookings.filter(b => b.payment_status !== 'cancelled');
+  if (!active.length) return '<div class="empty-state">No passengers booked yet for this trip.</div>';
+  return `
+    <table class="board">
+      <thead><tr><th>Seat</th><th>Passenger</th><th>Phone</th><th>Fare</th><th>Payment</th><th>Boarding</th><th></th></tr></thead>
+      <tbody>
+        ${active.map(b => `
+          <tr>
+            <td class="mono">${b.seat_number}</td>
+            <td>${b.customer_name}</td>
+            <td class="mono">${b.phone || '—'}</td>
+            <td class="mono">${fmtMoney(b.fare_amount)}</td>
+            <td>
+              <span class="badge badge-${b.payment_status}">${b.payment_status}</span>
+              ${b.payment_status === 'pending' ? `<button class="btn-sm" style="margin-left:6px" onclick="markCash(${b.id})">Mark cash paid</button>` : ''}
+            </td>
+            <td><span class="badge ${b.boarded ? 'badge-completed' : 'badge-pending'}">${b.boarded ? 'Boarded' : 'Waiting'}</span></td>
+            <td>
+              ${!b.boarded
+                ? `<button class="btn-sm" onclick="toggleBoard(${b.id}, true)">Check in</button>`
+                : `<button class="btn-sm btn-ghost" onclick="toggleBoard(${b.id}, false)">Undo</button>`}
+              <button class="btn-sm" onclick="window.open('/customer/receipt.html?ref=${b.booking_ref}', '_blank')">Receipt</button>
+              <button class="btn-sm btn-danger" onclick="cancelBooking(${b.id})">Cancel</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function markCash(id) {
+  if (!confirm('Confirm cash was received for this booking? This marks it as paid.')) return;
+  try {
+    await api(`/bookings/${id}/mark-cash`, { method: 'PATCH' });
+    toast('Marked as paid in cash', 'success');
+    loadTrip(currentTrip.id);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function submitBooking(e) {
+  e.preventDefault();
+  if (!selectedSeat) { toast('Select a seat first', 'error'); return; }
+  const paymentMethod = document.querySelector('input[name="b_paymethod"]:checked').value;
+  const phone = document.getElementById('b_phone').value.trim();
+  if (paymentMethod === 'mpesa' && !phone) { toast('Enter the customer\'s phone number to send an M-Pesa prompt', 'error'); return; }
+
+  const btn = document.getElementById('bookSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = paymentMethod === 'mpesa' ? 'Sending M-Pesa prompt…' : 'Confirming…';
+  try {
+    const res = await api('/bookings', {
+      method: 'POST',
+      body: JSON.stringify({
+        trip_id: currentTrip.id,
+        customer_name: document.getElementById('b_name').value,
+        phone: phone || null,
+        seat_number: selectedSeat,
+        fare_amount: parseFloat(document.getElementById('b_fare').value),
+        payment_method: paymentMethod,
+      })
+    });
+
+    if (paymentMethod === 'cash') {
+      toast('Booking confirmed and paid in cash', 'success');
+      window.open(`/customer/receipt.html?ref=${res.booking_ref}`, '_blank');
+      loadTrip(currentTrip.id);
+      return;
+    }
+
+    if (res.payment_error) {
+      toast('Seat reserved, but the M-Pesa prompt could not be sent: ' + res.payment_error, 'error');
+      loadTrip(currentTrip.id);
+      return;
+    }
+
+    toast('M-Pesa prompt sent — waiting for the customer to pay…', 'info');
+    loadTrip(currentTrip.id);
+    if (res.checkout_request_id) {
+      pollPaymentStaff(res.checkout_request_id, (status) => {
+        if (status === 'success') {
+          toast('Payment received', 'success');
+          window.open(`/customer/receipt.html?ref=${res.booking_ref}`, '_blank');
+        } else if (status === 'failed') {
+          toast('Payment failed — you can mark it as cash instead', 'error');
+        }
+        loadTrip(currentTrip.id);
+      });
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Confirm Booking';
+  }
+}
+
+// Polls a checkout_request_id from the staff side (same status endpoint public bookings use).
+async function pollPaymentStaff(checkoutRequestId, onUpdate, { intervalMs = 3000, maxAttempts = 40 } = {}) {
+  let attempts = 0;
+  const tick = async () => {
+    attempts++;
+    try {
+      const res = await api(`/public/payments/${checkoutRequestId}/status`);
+      if (res.status === 'success' || res.status === 'failed') { onUpdate(res.status); return; }
+    } catch { /* keep polling */ }
+    if (attempts >= maxAttempts) return;
+    setTimeout(tick, intervalMs);
+  };
+  tick();
+}
+
+async function toggleBoard(id, boarded) {
+  try {
+    await api(`/bookings/${id}/board`, { method: 'PATCH', body: JSON.stringify({ boarded }) });
+    loadTrip(currentTrip.id);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function cancelBooking(id) {
+  if (!confirm('Cancel this booking? The seat will be freed.')) return;
+  try {
+    await api(`/bookings/${id}/cancel`, { method: 'PATCH' });
+    toast('Booking cancelled', 'success');
+    loadTrip(currentTrip.id);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+init();
+</script>
+</body>
+</html>

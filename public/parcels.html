@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Parcels</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+const STATUS_LABELS = { booked: 'Booked', picked_up: 'Picked up', in_transit: 'In transit', arrived: 'Arrived', delivered: 'Delivered', cancelled: 'Cancelled' };
+const NEXT_STATUS = { booked: 'picked_up', picked_up: 'in_transit', in_transit: 'arrived', arrived: 'delivered' };
+
+document.getElementById('shell').innerHTML = renderSidebar('parcels') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Parcels</h1>
+        <div class="desc">Manage parcel bookings, update tracking status, record proof of delivery</div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <select id="statusFilter" style="width:180px">
+          <option value="">All statuses</option>
+          <option value="booked">Booked</option>
+          <option value="picked_up">Picked up</option>
+          <option value="in_transit">In transit</option>
+          <option value="arrived">Arrived</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <button class="btn-primary" onclick="openNewParcel()">+ Book Parcel</button>
+      </div>
+    </div>
+    <div class="panel"><div id="tableWrap"></div></div>
+  </main>
+  <div id="modalRoot"></div>
+`;
+
+let parcels = [];
+
+async function load() {
+  const status = document.getElementById('statusFilter').value;
+  parcels = await api(`/parcels${status ? '?status=' + status : ''}`);
+  render();
+}
+
+function render() {
+  const wrap = document.getElementById('tableWrap');
+  if (!parcels.length) { wrap.innerHTML = '<div class="empty-state">No parcels yet.</div>'; return; }
+  wrap.innerHTML = `
+    <table class="board">
+      <thead><tr><th>Code</th><th>Route</th><th>Sender</th><th>Receiver</th><th>Fare</th><th>Payment</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        ${parcels.map(p => `
+          <tr>
+            <td class="mono">${p.tracking_code}</td>
+            <td class="route">${p.pickup_place} &rarr; ${p.destination}</td>
+            <td>${p.sender_name}<div style="color:var(--muted);font-size:11px">${p.sender_phone}</div></td>
+            <td>${p.receiver_name}<div style="color:var(--muted);font-size:11px">${p.receiver_phone}</div></td>
+            <td class="mono">${fmtMoney(p.fare_amount)}</td>
+            <td><span class="badge badge-${p.payment_status}">${p.payment_status}</span></td>
+            <td><span class="badge badge-${p.status}">${STATUS_LABELS[p.status]}</span></td>
+            <td><button class="btn-sm" onclick="openParcel(${p.id})">Manage</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
+
+async function openParcel(id) {
+  const p = await api(`/parcels/${id}`);
+  const nextStatus = NEXT_STATUS[p.status];
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <div class="modal-head"><h3 style="font-size:14px">Parcel ${p.tracking_code}</h3><button class="btn-ghost btn-sm" onclick="closeModal()">Close</button></div>
+        <div class="modal-body">
+          <div style="margin-bottom:16px">
+            <div class="route" style="font-size:15px">${p.pickup_place} &rarr; ${p.destination}</div>
+            <div style="color:var(--muted);font-size:12px;margin-top:4px">From ${p.sender_name} (${p.sender_phone}) to ${p.receiver_name} (${p.receiver_phone})</div>
+            ${p.description ? `<div style="color:var(--muted);font-size:12px;margin-top:4px">${p.description}</div>` : ''}
+            <div style="margin-top:8px"><span class="badge badge-${p.payment_status}">${p.payment_status}</span> <span class="badge badge-${p.status}">${STATUS_LABELS[p.status]}</span></div>
+            ${p.payment_status === 'pending' ? `<button class="btn-sm" style="margin-top:10px" onclick="markParcelCash(${p.id})">Mark cash paid</button>` : ''}
+          </div>
+
+          ${p.status !== 'delivered' && p.status !== 'cancelled' ? `
+            <h3 style="font-size:12px;color:var(--muted);margin-bottom:10px;text-transform:uppercase">Update tracking</h3>
+            <form id="statusForm" style="margin-bottom:20px">
+              <div class="field">
+                <label>Current location</label>
+                <input id="loc" placeholder="e.g. Nakuru depot" value="${p.current_location || ''}">
+              </div>
+              <div class="field">
+                <label>Note (optional)</label>
+                <input id="note" placeholder="e.g. Left on the 2pm shuttle">
+              </div>
+              ${nextStatus ? `<button type="submit" class="btn-primary" style="width:100%" data-status="${nextStatus}">Mark as ${STATUS_LABELS[nextStatus]}</button>` : ''}
+            </form>
+          ` : ''}
+
+          ${p.status === 'arrived' ? `
+            <h3 style="font-size:12px;color:var(--muted);margin-bottom:10px;text-transform:uppercase">Proof of delivery</h3>
+            <form id="podForm" style="margin-bottom:20px">
+              <div class="field"><label>Received by</label><input id="pod_name" required placeholder="Name of person who collected it"></div>
+              <div class="field"><label>Note (optional)</label><input id="pod_note" placeholder="e.g. ID checked"></div>
+              <button type="submit" class="btn-primary" style="width:100%">Confirm delivered</button>
+            </form>
+          ` : ''}
+
+          <h3 style="font-size:12px;color:var(--muted);margin-bottom:10px;text-transform:uppercase">History</h3>
+          <div class="timeline">
+            ${p.events.slice().reverse().map(ev => `
+              <div class="timeline-item">
+                <div class="t-status">${STATUS_LABELS[ev.status] || ev.status}</div>
+                <div class="t-meta">${ev.created_at}${ev.location ? ' · ' + ev.location : ''}${ev.updated_by_name ? ' · ' + ev.updated_by_name : ''}</div>
+                ${ev.note ? `<div class="t-note">${ev.note}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+
+          ${p.status !== 'delivered' && p.status !== 'cancelled' ? `<button class="btn-danger btn-sm" style="width:100%;margin-top:16px" onclick="cancelParcel(${p.id})">Cancel parcel</button>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+
+  const sf = document.getElementById('statusForm');
+  if (sf) sf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const status = e.submitter.dataset.status;
+    try {
+      await api(`/parcels/${id}/status`, { method: 'PATCH', body: JSON.stringify({
+        status, location: document.getElementById('loc').value, note: document.getElementById('note').value,
+      }) });
+      toast('Tracking updated', 'success');
+      closeModal(); load();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+
+  const pf = document.getElementById('podForm');
+  if (pf) pf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/parcels/${id}/deliver`, { method: 'PATCH', body: JSON.stringify({
+        pod_receiver_name: document.getElementById('pod_name').value, pod_note: document.getElementById('pod_note').value,
+      }) });
+      toast('Marked delivered', 'success');
+      closeModal(); load();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+async function markParcelCash(id) {
+  if (!confirm('Confirm cash was received for this parcel? This marks it as paid.')) return;
+  try {
+    await api(`/parcels/${id}/mark-cash`, { method: 'PATCH' });
+    toast('Marked as paid in cash', 'success');
+    closeModal(); load();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function cancelParcel(id) {
+  if (!confirm('Cancel this parcel?')) return;
+  try { await api(`/parcels/${id}/cancel`, { method: 'PATCH' }); toast('Parcel cancelled', 'success'); closeModal(); load(); }
+  catch (err) { toast(err.message, 'error'); }
+}
+
+function openNewParcel() {
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <div class="modal-head"><h3 style="font-size:14px">Book Parcel (counter)</h3><button class="btn-ghost btn-sm" onclick="closeModal()">Close</button></div>
+        <div class="modal-body">
+          <form id="newParcelForm">
+            <div class="field-row">
+              <div class="field"><label>Pickup place</label><input id="np_pickup" required></div>
+              <div class="field"><label>Destination</label><input id="np_dest" required></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Sender name</label><input id="np_sname" required></div>
+              <div class="field"><label>Sender phone</label><input id="np_sphone" required></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Receiver name</label><input id="np_rname" required></div>
+              <div class="field"><label>Receiver phone</label><input id="np_rphone" required></div>
+            </div>
+            <div class="field"><label>Description</label><input id="np_desc"></div>
+            <div class="field-row">
+              <div class="field"><label>Fare (KSh)</label><input type="number" id="np_fare" min="1" required></div>
+              <div class="field">
+                <label>Payment</label>
+                <select id="np_paid"><option value="paid">Paid (cash)</option><option value="pending">Pending</option></select>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary" style="width:100%">Book Parcel</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('newParcelForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/parcels', { method: 'POST', body: JSON.stringify({
+        pickup_place: document.getElementById('np_pickup').value,
+        destination: document.getElementById('np_dest').value,
+        sender_name: document.getElementById('np_sname').value,
+        sender_phone: document.getElementById('np_sphone').value,
+        receiver_name: document.getElementById('np_rname').value,
+        receiver_phone: document.getElementById('np_rphone').value,
+        description: document.getElementById('np_desc').value,
+        fare_amount: parseFloat(document.getElementById('np_fare').value),
+        payment_status: document.getElementById('np_paid').value,
+      }) });
+      toast('Parcel booked', 'success');
+      closeModal(); load();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+document.getElementById('statusFilter').addEventListener('change', load);
+load();
+</script>
+</body>
+</html>

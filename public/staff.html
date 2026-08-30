@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Staff Accounts</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+const user = getUser();
+if (user.role !== 'admin') { window.location.href = '/orders.html'; }
+
+document.getElementById('shell').innerHTML = renderSidebar('staff') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Staff Accounts</h1>
+        <div class="desc">Create employee logins and assign them to a stage</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start">
+      <div class="panel">
+        <div class="panel-head"><h3>Employee Accounts</h3></div>
+        <div id="usersTableWrap"></div>
+      </div>
+
+      <div class="panel panel-pad">
+        <h3 style="font-size:13px;color:var(--muted);margin-bottom:14px">Add Staff Account</h3>
+        <form id="userForm">
+          <div class="field">
+            <label>Full Name</label>
+            <input id="u_name" required>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Username</label><input id="u_username" required></div>
+            <div class="field"><label>Password</label>${passwordFieldHtml('u_password', { required: true })}</div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Role</label>
+              <select id="u_role"><option value="staff">Staff</option><option value="admin">Admin</option></select>
+            </div>
+            <div class="field">
+              <label>Stage</label>
+              <select id="u_stage"><option value="">— None —</option></select>
+            </div>
+          </div>
+          <div class="field"><label>Phone</label><input id="u_phone" placeholder="07XXXXXXXX"></div>
+          <button type="submit" class="btn-primary" style="width:100%">Create Account</button>
+        </form>
+      </div>
+    </div>
+  </main>
+`;
+
+let stages = [];
+async function loadStages() {
+  stages = await api('/stages');
+  document.getElementById('u_stage').innerHTML =
+    '<option value="">— None —</option>' + stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+}
+
+async function loadUsers() {
+  const users = await api('/auth/users');
+  const wrap = document.getElementById('usersTableWrap');
+  if (!users.length) { wrap.innerHTML = '<div class="empty-state">No accounts yet.</div>'; return; }
+  wrap.innerHTML = `
+    <table class="board">
+      <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Stage</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        ${users.map(u => `
+          <tr>
+            <td>${u.full_name}${u.phone ? `<div style="color:var(--muted);font-size:11px">${u.phone}</div>` : ''}</td>
+            <td class="mono">${u.username}</td>
+            <td><span class="badge badge-${u.role}">${u.role}</span></td>
+            <td>
+              <select onchange="assignStage(${u.id}, this.value)" style="width:auto;display:inline-block;padding:5px 8px;font-size:12px">
+                <option value="">— None —</option>
+                ${stages.map(s => `<option value="${s.id}" ${s.id === u.stage_id ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+            </td>
+            <td><span class="badge badge-${u.status}">${u.status}</span></td>
+            <td>
+              <button class="btn-sm ${u.status === 'active' ? 'btn-danger' : ''}" onclick="toggleUserStatus(${u.id}, '${u.status}')">
+                ${u.status === 'active' ? 'Suspend' : 'Activate'}
+              </button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function assignStage(id, stageId) {
+  try {
+    await api(`/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify({ stage_id: stageId || null }) });
+    toast('Stage assigned', 'success');
+  } catch (err) { toast(err.message, 'error'); loadUsers(); }
+}
+
+async function toggleUserStatus(id, currentStatus) {
+  const next = currentStatus === 'active' ? 'suspended' : 'active';
+  try {
+    await api(`/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
+    toast(next === 'active' ? 'Account activated' : 'Account suspended', 'success');
+    loadUsers();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+document.getElementById('userForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('/auth/users', {
+      method: 'POST',
+      body: JSON.stringify({
+        full_name: document.getElementById('u_name').value,
+        username: document.getElementById('u_username').value,
+        password: document.getElementById('u_password').value,
+        role: document.getElementById('u_role').value,
+        stage_id: document.getElementById('u_stage').value || null,
+        phone: document.getElementById('u_phone').value,
+      })
+    });
+    toast('Account created', 'success');
+    e.target.reset();
+    loadUsers();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+(async function init() {
+  await loadStages();
+  loadUsers();
+})();
+</script>
+</body>
+</html>

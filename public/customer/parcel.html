@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Send a Parcel</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="public-shell">
+  <div id="nav"></div>
+  <div id="content">
+    <div class="panel panel-pad">
+      <h1 style="font-size:20px;margin-bottom:16px">Send a parcel</h1>
+      <form id="parcelForm">
+        <h3 style="font-size:12px;color:var(--muted);margin-bottom:10px;text-transform:uppercase">From</h3>
+        <div class="field">
+          <label>Pickup place</label>
+          <input id="pickup_place" list="stageList" required placeholder="e.g. Nairobi CBD">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Your name (sender)</label>
+            <input id="sender_name" required>
+          </div>
+          <div class="field">
+            <label>Your M-Pesa phone</label>
+            <input id="sender_phone" required placeholder="07XXXXXXXX">
+          </div>
+        </div>
+
+        <h3 style="font-size:12px;color:var(--muted);margin:20px 0 10px 0;text-transform:uppercase">To</h3>
+        <div class="field">
+          <label>Destination</label>
+          <input id="destination" list="stageList" required placeholder="e.g. Kisumu">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Receiver's name</label>
+            <input id="receiver_name" required>
+          </div>
+          <div class="field">
+            <label>Receiver's phone</label>
+            <input id="receiver_phone" required placeholder="07XXXXXXXX">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>What are you sending?</label>
+          <input id="description" placeholder="e.g. Documents, small box">
+        </div>
+        <div class="field">
+          <label>Amount to pay (KSh)</label>
+          <input type="number" id="fare_amount" min="1" required placeholder="e.g. 500">
+        </div>
+        <datalist id="stageList"></datalist>
+        <button type="submit" class="btn-primary" style="width:100%" id="payBtn">Pay &amp; book parcel</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="/customer/customer.js"></script>
+<script>
+document.getElementById('nav').innerHTML = publicNav('SEND A PARCEL');
+
+papi('/stages').then(stages => {
+  document.getElementById('stageList').innerHTML = stages.map(s => `<option value="${s.name}">`).join('');
+}).catch(() => {});
+
+document.getElementById('parcelForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('payBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sending payment request…';
+  try {
+    const res = await papi('/parcels', {
+      method: 'POST',
+      body: JSON.stringify({
+        pickup_place: document.getElementById('pickup_place').value,
+        destination: document.getElementById('destination').value,
+        sender_name: document.getElementById('sender_name').value,
+        sender_phone: document.getElementById('sender_phone').value,
+        receiver_name: document.getElementById('receiver_name').value,
+        receiver_phone: document.getElementById('receiver_phone').value,
+        description: document.getElementById('description').value,
+        fare_amount: parseFloat(document.getElementById('fare_amount').value),
+      }),
+    });
+    if (res.checkout_request_id) {
+      showWaiting(res.tracking_code, res.checkout_request_id);
+    } else {
+      toast(res.message || 'Parcel booked', 'info');
+      window.location.href = `/customer/track.html?code=${res.tracking_code}`;
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Pay & book parcel';
+  }
+});
+
+function showWaiting(code, checkoutId) {
+  document.getElementById('content').innerHTML = `
+    <div class="panel panel-pad stk-wait">
+      <div class="spinner"></div>
+      <h3 style="font-size:15px;margin-bottom:8px">Check your phone</h3>
+      <div style="color:var(--muted);font-size:13px">Enter your M-Pesa PIN to complete the parcel booking.</div>
+    </div>
+  `;
+  pollPayment(checkoutId, (status) => {
+    window.location.href = `/customer/track.html?code=${code}`;
+  });
+}
+</script>
+</body>
+</html>

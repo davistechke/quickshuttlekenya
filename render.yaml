@@ -1,0 +1,63 @@
+# Render Blueprint — deploys this app as a single unit: a web service running
+# the Flask app (via gunicorn) wired to a real, persistent managed Postgres
+# database. Push this repo to GitHub/GitLab, then in the Render dashboard use
+# "New +" -> "Blueprint" and point it at the repo; Render reads this file and
+# provisions both resources together, with DATABASE_URL wired automatically
+# (see db/database.py, which switches from local SQLite to this Postgres
+# database as soon as DATABASE_URL is present).
+#
+# Docs: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: quick-shuttle-db
+    databaseName: quick_shuttle
+    user: quick_shuttle
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: quick-shuttle
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
+    envVars:
+      # Wired automatically to the database above — this is what makes
+      # db/database.py use real Postgres instead of the local SQLite file.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: quick-shuttle-db
+          property: connectionString
+
+      # Generated once by Render at first deploy and kept stable across
+      # deploys — used to sign staff/customer JWTs.
+      - key: JWT_SECRET
+        generateValue: true
+
+      # Set these in the Render dashboard (Environment tab) after the first
+      # deploy — "sync: false" means Render won't try to fill them in for
+      # you, and won't overwrite them on the next blueprint sync.
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Your Render URL once assigned, e.g. https://quick-shuttle.onrender.com
+      # (no trailing slash) — PayHero calls this back to confirm payments.
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: PAYHERO_API_USERNAME
+        sync: false
+      - key: PAYHERO_API_PASSWORD
+        sync: false
+      - key: PAYHERO_CHANNEL_ID
+        sync: false
+      - key: PAYHERO_BASE_URL
+        sync: false
+      - key: PAYHERO_PROVIDER
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false

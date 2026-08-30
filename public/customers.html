@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Customer Accounts</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+const user = getUser();
+if (user.role !== 'admin') { window.location.href = '/orders.html'; }
+
+document.getElementById('shell').innerHTML = renderSidebar('customers') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Customer Accounts</h1>
+        <div class="desc">Everyone who has registered on the public booking site &mdash; via phone &amp; password or Continue with Google. Booking as a guest never requires an account, so this isn't every customer, only the ones who signed up.</div>
+      </div>
+      <div class="field" style="margin:0;width:260px">
+        <input id="searchBox" placeholder="Search by name, phone or email&hellip;">
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>Registered Accounts</h3></div>
+      <div id="customersTableWrap"><div class="empty-state">Loading&hellip;</div></div>
+    </div>
+  </main>
+`;
+
+let allCustomers = [];
+
+function fmtDate(s) {
+  return (s || '').slice(0, 16).replace('T', ' ');
+}
+
+function renderTable(customers) {
+  const wrap = document.getElementById('customersTableWrap');
+  if (!customers.length) { wrap.innerHTML = '<div class="empty-state">No registered accounts yet.</div>'; return; }
+  wrap.innerHTML = `
+    <table class="board">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Phone</th>
+          <th>Email</th>
+          <th>Signed up via</th>
+          <th>Trips</th>
+          <th>Parcels</th>
+          <th>Joined</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${customers.map(c => `
+          <tr>
+            <td>${c.full_name}</td>
+            <td class="mono">${c.phone || '&mdash;'}</td>
+            <td>${c.email || '&mdash;'}</td>
+            <td><span class="badge ${c.signed_up_via === 'Google' ? 'badge-active' : 'badge-staff'}">${c.signed_up_via}</span></td>
+            <td>${c.booking_count}</td>
+            <td>${c.parcel_count}</td>
+            <td class="mono">${fmtDate(c.created_at)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function loadCustomers() {
+  try {
+    allCustomers = await api('/customers');
+    renderTable(allCustomers);
+  } catch (err) {
+    document.getElementById('customersTableWrap').innerHTML = `<div class="empty-state">${err.message}</div>`;
+  }
+}
+
+document.getElementById('searchBox').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) { renderTable(allCustomers); return; }
+  renderTable(allCustomers.filter(c =>
+    (c.full_name || '').toLowerCase().includes(q) ||
+    (c.phone || '').toLowerCase().includes(q) ||
+    (c.email || '').toLowerCase().includes(q)
+  ));
+});
+
+loadCustomers();
+</script>
+</body>
+</html>

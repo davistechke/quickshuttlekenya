@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Dashboard</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+const user = getUser();
+if (user.role !== 'admin') { window.location.href = '/orders.html'; }
+
+document.getElementById('shell').innerHTML = renderSidebar('admin') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Dashboard</h1>
+        <div class="desc">Sales overview and activity across the business. Manage Stages, Staff and Fleet from the menu.</div>
+      </div>
+      <div class="quick-menu" id="quickMenu">
+        <button type="button" class="btn-primary" onclick="toggleQuickMenu(event)">
+          Quick Actions <span class="quick-menu-caret">&#9662;</span>
+        </button>
+        <div class="quick-menu-list" id="quickMenuList">
+          <div class="quick-menu-item" onclick="window.location.href='/fleet.html'">
+            <span class="quick-menu-icon">🚐</span>
+            <div>
+              <div class="quick-menu-title">Onboard Car</div>
+              <div class="quick-menu-sub">Add a vehicle to the fleet</div>
+            </div>
+          </div>
+          <div class="quick-menu-item" onclick="window.location.href='/staff.html'">
+            <span class="quick-menu-icon">🧑&#8205;💼</span>
+            <div>
+              <div class="quick-menu-title">Onboard Employee</div>
+              <div class="quick-menu-sub">Create a staff account</div>
+            </div>
+          </div>
+          <div class="quick-menu-item" onclick="window.location.href='/stages.html'">
+            <span class="quick-menu-icon">📍</span>
+            <div>
+              <div class="quick-menu-title">Onboard Stage</div>
+              <div class="quick-menu-sub">Add a stop / stage</div>
+            </div>
+          </div>
+          <div class="quick-menu-item" onclick="window.location.href='/trips.html?new=1'">
+            <span class="quick-menu-icon">🗓️</span>
+            <div>
+              <div class="quick-menu-title">Create Trip</div>
+              <div class="quick-menu-sub">Schedule a new departure</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="totalSalesWrap"></div>
+
+    <div class="panel" style="margin-bottom:20px">
+      <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center">
+        <h3>Sales Over Time</h3>
+        <select id="graphRange" style="width:auto;padding:5px 8px;font-size:12px">
+          <option value="7">Last 7 days</option>
+          <option value="14" selected>Last 14 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </div>
+      <div class="panel-pad" id="salesGraphWrap"></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:20px">
+      <div class="panel-head"><h3>Sales &amp; Activity by Employee (today)</h3></div>
+      <div id="employeeSalesWrap"></div>
+    </div>
+
+    <div class="panel" style="margin-top:20px">
+      <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <h3>Records &amp; Tracking</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="date" id="r_from" style="width:auto;padding:6px 8px;font-size:12px">
+          <input type="date" id="r_to" style="width:auto;padding:6px 8px;font-size:12px">
+          <input id="r_q" placeholder="Search ref / phone / receipt" style="width:200px;padding:6px 8px;font-size:12px">
+          <select id="r_status" style="width:auto;padding:6px 8px;font-size:12px">
+            <option value="">All statuses</option>
+            <option value="paid">Paid</option>
+            <option value="pending">Pending</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="failed">Failed</option>
+          </select>
+          <button class="btn-sm" onclick="loadReceipts()">Filter</button>
+        </div>
+      </div>
+      <div id="receiptsWrap"></div>
+    </div>
+  </main>
+`;
+
+// ---------- Employee sales & activity ----------
+async function loadEmployeeSales() {
+  const { employees } = await api('/sales/employees');
+  const wrap = document.getElementById('employeeSalesWrap');
+  if (!employees.length) { wrap.innerHTML = '<div class="empty-state">No employees yet.</div>'; return; }
+  wrap.innerHTML = `
+    <table class="board">
+      <thead><tr><th>Employee</th><th>Stage</th><th>Trip Bookings</th><th>Parcel Bookings</th><th>Total Revenue</th></tr></thead>
+      <tbody>
+        ${employees.map(e => `
+          <tr>
+            <td>${e.full_name} <span class="badge badge-${e.role}" style="margin-left:6px">${e.role}</span></td>
+            <td>${e.stage_name || '—'}</td>
+            <td class="mono">${e.trip_bookings}</td>
+            <td class="mono">${e.parcel_bookings}</td>
+            <td class="mono">${fmtMoney(e.total_revenue)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+// ---------- Receipts ----------
+async function loadReceipts() {
+  const params = new URLSearchParams();
+  const from = document.getElementById('r_from').value;
+  const to = document.getElementById('r_to').value;
+  const q = document.getElementById('r_q').value.trim();
+  const status = document.getElementById('r_status').value;
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  if (q) params.set('q', q);
+  if (status) params.set('status', status);
+
+  const wrap = document.getElementById('receiptsWrap');
+  wrap.innerHTML = '<div class="empty-state">Loading…</div>';
+  try {
+    const rows = await api(`/sales/receipts?${params.toString()}`);
+    if (!rows.length) { wrap.innerHTML = '<div class="empty-state">No records found.</div>'; return; }
+    wrap.innerHTML = `
+      <table class="board">
+        <thead><tr><th>Ref / Tracking</th><th>Type</th><th>Customer</th><th>Phone</th><th>Route</th><th>Amount</th><th>Status</th><th>M-Pesa Receipt</th><th>Date</th><th></th></tr></thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr>
+              <td class="mono">${r.reference}</td>
+              <td><span class="badge badge-${r.type === 'trip' ? 'scheduled' : 'booked'}">${r.type}</span></td>
+              <td>${r.customer_name}${r.gender ? `<div style="color:var(--muted);font-size:11px;text-transform:capitalize">${r.gender}</div>` : ''}</td>
+              <td class="mono">${r.phone || '—'}</td>
+              <td>${r.route}</td>
+              <td class="mono">${fmtMoney(r.amount)}</td>
+              <td><span class="badge badge-${r.payment_status}">${r.payment_status}</span></td>
+              <td class="mono">${r.mpesa_receipt || '—'}</td>
+              <td class="mono">${(r.created_at || '').slice(0, 16).replace('T', ' ')}</td>
+              <td>${r.payment_status === 'pending' ? `<button class="btn-sm" onclick="markRecordCash('${r.type}', ${r.id}, this)">Mark cash paid</button>` : ''}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (err) {
+    wrap.innerHTML = `<div class="empty-state">${err.message}</div>`;
+  }
+}
+
+// Confirms with the operator before recording a cash payment against a pending
+// trip booking or parcel — this is what actually moves it from "pending" to "paid".
+async function markRecordCash(type, id, btn) {
+  const label = type === 'trip' ? 'booking' : 'parcel';
+  if (!confirm(`Confirm cash of ${label === 'booking' ? 'this booking' : 'this parcel'} was received? This marks it as paid by cash.`)) return;
+  btn.disabled = true;
+  btn.textContent = 'Marking…';
+  try {
+    const endpoint = type === 'trip' ? `/bookings/${id}/mark-cash` : `/parcels/${id}/mark-cash`;
+    await api(endpoint, { method: 'PATCH' });
+    toast('Marked as paid in cash', 'success');
+    loadReceipts();
+    loadTotalSales();
+    loadSalesGraph();
+  } catch (err) {
+    toast(err.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Mark cash paid';
+  }
+}
+
+// ---------- Total Sales (stat cards) ----------
+async function loadTotalSales() {
+  const t = await api('/sales/totals');
+  const wrap = document.getElementById('totalSalesWrap');
+  wrap.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="label">Today's Sales</div>
+        <div class="value">${fmtMoney(t.today.revenue)}</div>
+        <div style="color:var(--muted);font-size:11px;margin-top:4px">${t.today.bookings} transactions</div>
+      </div>
+      <div class="stat">
+        <div class="label">This Week</div>
+        <div class="value">${fmtMoney(t.week.revenue)}</div>
+        <div style="color:var(--muted);font-size:11px;margin-top:4px">${t.week.bookings} transactions</div>
+      </div>
+      <div class="stat">
+        <div class="label">This Month</div>
+        <div class="value">${fmtMoney(t.month.revenue)}</div>
+        <div style="color:var(--muted);font-size:11px;margin-top:4px">${t.month.bookings} transactions</div>
+      </div>
+      <div class="stat">
+        <div class="label">All-Time Total Sale</div>
+        <div class="value">${fmtMoney(t.all_time.revenue)}</div>
+        <div style="color:var(--muted);font-size:11px;margin-top:4px">${t.all_time.bookings} transactions</div>
+      </div>
+      <div class="stat" style="border-left-color:var(--red)">
+        <div class="label">Awaiting Cash / Payment</div>
+        <div class="value">${t.cash_pending}</div>
+        <div style="color:var(--muted);font-size:11px;margin-top:4px">pending records</div>
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Sales graph (dependency-free inline SVG bar chart) ----------
+async function loadSalesGraph() {
+  const days = parseInt(document.getElementById('graphRange').value, 10) || 14;
+  const to = todayStr();
+  const fromDate = new Date();
+  fromDate.setDate(fromDate.getDate() - (days - 1));
+  const from = fromDate.toISOString().slice(0, 10);
+
+  const rows = await api(`/sales/range?from=${from}&to=${to}`);
+  const byDate = {};
+  rows.forEach(r => { byDate[r.date] = r.total_revenue; });
+
+  const series = [];
+  for (let i = 0; i < days; i++) {
+    const d = new Date(fromDate);
+    d.setDate(d.getDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    series.push({ date: key, revenue: byDate[key] || 0 });
+  }
+
+  const wrap = document.getElementById('salesGraphWrap');
+  const max = Math.max(1, ...series.map(s => s.revenue));
+  const w = 700, h = 220, padL = 50, padB = 34, padT = 10, padR = 10;
+  const chartW = w - padL - padR, chartH = h - padT - padB;
+  const barGap = 6;
+  const barW = Math.max(4, (chartW / series.length) - barGap);
+
+  const bars = series.map((s, i) => {
+    const x = padL + i * (chartW / series.length) + barGap / 2;
+    const barH = (s.revenue / max) * chartH;
+    const y = padT + chartH - barH;
+    const label = s.date.slice(5).replace('-', '/');
+    return `
+      <g>
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="2" fill="var(--blue)" opacity="0.85">
+          <title>${s.date}: ${fmtMoney(s.revenue)}</title>
+        </rect>
+        ${series.length <= 16 || i % Math.ceil(series.length / 16) === 0 ? `<text x="${(x + barW / 2).toFixed(1)}" y="${h - padB + 16}" font-size="10" fill="var(--muted)" text-anchor="middle">${label}</text>` : ''}
+      </g>
+    `;
+  }).join('');
+
+  const gridLines = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const y = padT + chartH - f * chartH;
+    return `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="var(--line)" stroke-width="1"/>
+      <text x="${padL - 8}" y="${(y + 3).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="end">${fmtMoney(Math.round(max * f))}</text>
+    `;
+  }).join('');
+
+  const totalForRange = series.reduce((sum, s) => sum + s.revenue, 0);
+
+  wrap.innerHTML = `
+    <div style="color:var(--muted);font-size:12px;margin-bottom:8px">Total for range: <strong style="color:var(--text)">${fmtMoney(totalForRange)}</strong></div>
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block">
+      ${gridLines}
+      ${bars}
+    </svg>
+  `;
+}
+document.getElementById('graphRange').addEventListener('change', loadSalesGraph);
+
+// ---------- Quick Actions menu ----------
+function toggleQuickMenu(e) {
+  e.stopPropagation();
+  document.getElementById('quickMenu').classList.toggle('open');
+}
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('quickMenu');
+  if (menu && menu.classList.contains('open') && !menu.contains(e.target)) {
+    menu.classList.remove('open');
+  }
+});
+
+(async function initAdmin() {
+  loadEmployeeSales();
+  loadReceipts();
+  loadTotalSales();
+  loadSalesGraph();
+})();
+</script>
+</body>
+</html>

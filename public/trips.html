@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Trips</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<template id="modalTpl">
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 style="text-transform:uppercase;font-size:14px;color:var(--muted)">Schedule Trip</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal()">Close</button>
+      </div>
+      <div class="modal-body">
+        <form id="tripForm">
+          <div class="field">
+            <label>Vehicle</label>
+            <select id="f_vehicle" required></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>From</label>
+              <select id="f_from" required><option value="">Select a stage…</option></select>
+            </div>
+            <div class="field">
+              <label>Destination</label>
+              <select id="f_to" required><option value="">Select a stage…</option></select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Departure Date</label>
+              <input type="date" id="f_date" required>
+            </div>
+            <div class="field">
+              <label>Departure Time</label>
+              <input type="time" id="f_time" required>
+            </div>
+          </div>
+          <div class="field">
+            <label>Fare Amount (KSh)</label>
+            <input type="number" id="f_fare" min="0" step="1" required>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%">Create Trip</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+document.getElementById('shell').innerHTML = renderSidebar('trips') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Trips</h1>
+        <div class="desc">Schedule departures and manage vehicle assignments</div>
+      </div>
+      <div>
+        <input type="date" id="dateFilter" style="width:auto;display:inline-block;margin-right:8px">
+        <button class="btn-primary" onclick="openModal()">+ New Trip</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Departure Board</h3></div>
+      <div id="tripsTableWrap"></div>
+    </div>
+  </main>
+`;
+
+let vehicles = [];
+let tripStages = [];
+
+async function loadVehicles() {
+  vehicles = await api('/fleet');
+  const sel = document.getElementById('f_vehicle');
+  if (sel) {
+    sel.innerHTML = vehicles.filter(v => v.status === 'active').map(v =>
+      `<option value="${v.id}">${v.car_model} — ${v.number_plate} (${v.fleet_number})</option>`
+    ).join('') || '<option value="">No active vehicles — add one in Fleet</option>';
+  }
+}
+
+async function loadTripStages() {
+  tripStages = await api('/stages');
+}
+
+async function loadTrips() {
+  const date = document.getElementById('dateFilter').value;
+  const trips = await api('/trips' + (date ? `?date=${date}` : ''));
+  const wrap = document.getElementById('tripsTableWrap');
+  if (!trips.length) {
+    wrap.innerHTML = '<div class="empty-state">No trips scheduled yet. Click "+ New Trip" to add one.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table class="board">
+      <thead><tr>
+        <th>Route</th><th>Date</th><th>Time</th><th>Vehicle</th><th>Fare</th><th>Seats</th><th>Status</th><th></th>
+      </tr></thead>
+      <tbody>
+        ${trips.map(t => `
+          <tr>
+            <td class="route">${t.from_place} → ${t.destination}</td>
+            <td class="mono">${t.departure_date}</td>
+            <td class="time">${t.departure_time}</td>
+            <td>${t.car_model}<br><span style="color:var(--muted);font-size:11px">${t.number_plate}</span></td>
+            <td class="mono">${fmtMoney(t.fare_amount)}</td>
+            <td class="mono">${t.seats_booked}/${t.total_seats}</td>
+            <td><span class="badge badge-${t.status}">${t.status}</span></td>
+            <td>
+              <button class="btn-sm" onclick="window.location.href='/orders.html?trip=${t.id}'">Book / Board</button>
+              ${t.status === 'scheduled' ? `<button class="btn-sm btn-danger" onclick="cancelTrip(${t.id})">Cancel</button>` : ''}
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function cancelTrip(id) {
+  if (!confirm('Cancel this trip?')) return;
+  try {
+    await api(`/trips/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'cancelled' }) });
+    toast('Trip cancelled', 'success');
+    loadTrips();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function openModal() {
+  document.body.appendChild(document.getElementById('modalTpl').content.cloneNode(true));
+  document.getElementById('f_date').value = todayStr();
+  const stageOpts = '<option value="">Select a stage…</option>' + tripStages.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+  document.getElementById('f_from').innerHTML = stageOpts;
+  document.getElementById('f_to').innerHTML = stageOpts;
+  if (!tripStages.length) toast('No stages set up yet — add one in Stages first', 'error');
+  document.getElementById('tripForm').addEventListener('submit', submitTrip);
+}
+function closeModal() {
+  const b = document.getElementById('modalBackdrop');
+  if (b) b.remove();
+}
+
+async function submitTrip(e) {
+  e.preventDefault();
+  const from_place = document.getElementById('f_from').value;
+  const destination = document.getElementById('f_to').value;
+  if (from_place && destination && from_place === destination) {
+    toast('From and Destination can\'t be the same stage', 'error');
+    return;
+  }
+  try {
+    await api('/trips', {
+      method: 'POST',
+      body: JSON.stringify({
+        vehicle_id: document.getElementById('f_vehicle').value,
+        from_place,
+        destination,
+        departure_date: document.getElementById('f_date').value,
+        departure_time: document.getElementById('f_time').value,
+        fare_amount: parseFloat(document.getElementById('f_fare').value),
+      })
+    });
+    toast('Trip scheduled', 'success');
+    closeModal();
+    loadTrips();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+document.getElementById('dateFilter').addEventListener('change', loadTrips);
+loadTrips();
+
+// Auto-open the "New Trip" modal when arriving via ?new=1 (e.g. from the
+// Dashboard's Quick Actions menu), once vehicles & stages are loaded.
+Promise.all([loadVehicles(), loadTripStages()]).then(() => {
+  if (new URLSearchParams(window.location.search).get('new') === '1') {
+    openModal();
+    history.replaceState(null, '', '/trips.html');
+  }
+});
+</script>
+</body>
+</html>

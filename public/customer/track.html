@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Track Parcel</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="public-shell">
+  <div id="nav"></div>
+  <div id="content"><div class="empty-state">Loading…</div></div>
+</div>
+
+<script src="/customer/customer.js"></script>
+<script>
+document.getElementById('nav').innerHTML = publicNav('TRACK PARCEL');
+const code = new URLSearchParams(window.location.search).get('code');
+const STATUS_LABELS = { booked: 'Booked', picked_up: 'Picked up', in_transit: 'In transit', arrived: 'Arrived at destination', delivered: 'Delivered', cancelled: 'Cancelled' };
+
+async function load() {
+  if (!code) { document.getElementById('content').innerHTML = '<div class="empty-state">No tracking code given.</div>'; return; }
+  try {
+    const p = await papi(`/parcels/${code}`);
+    render(p);
+  } catch (err) {
+    document.getElementById('content').innerHTML = `<div class="empty-state">${err.message}</div>`;
+  }
+}
+
+function render(p) {
+  document.getElementById('content').innerHTML = `
+    <div class="panel panel-pad" style="margin-bottom:20px">
+      <div class="receipt-box">
+        <span class="badge badge-${p.status}">${STATUS_LABELS[p.status] || p.status}</span>
+        <div class="code">${p.tracking_code}</div>
+      </div>
+      <div class="receipt-row"><div class="k">Route</div><div>${p.pickup_place} &rarr; ${p.destination}</div></div>
+      <div class="receipt-row"><div class="k">Sender</div><div>${p.sender_name}</div></div>
+      <div class="receipt-row"><div class="k">Receiver</div><div>${p.receiver_name}</div></div>
+      ${p.description ? `<div class="receipt-row"><div class="k">Description</div><div>${p.description}</div></div>` : ''}
+      <div class="receipt-row"><div class="k">Fare</div><div class="mono">${fmtMoney(p.fare_amount)}</div></div>
+      <div class="receipt-row"><div class="k">Payment</div><div><span class="badge badge-${p.payment_status}">${p.payment_status}</span></div></div>
+      ${p.current_location ? `<div class="receipt-row"><div class="k">Current location</div><div>${p.current_location}</div></div>` : ''}
+      ${p.payment_status !== 'paid' ? `<button class="btn-primary" style="width:100%;margin-top:16px" onclick="retryPay()">Retry payment</button>` : ''}
+    </div>
+
+    ${p.status === 'delivered' ? `
+    <div class="panel panel-pad" style="margin-bottom:20px;border-left:3px solid var(--green)">
+      <h3 style="font-size:13px;color:var(--green);margin-bottom:8px">Proof of delivery</h3>
+      <div style="font-size:13px">Received by <strong>${p.pod_receiver_name || '—'}</strong></div>
+      ${p.pod_note ? `<div style="color:var(--muted);font-size:12px;margin-top:4px">${p.pod_note}</div>` : ''}
+      <div style="color:var(--muted);font-size:11px;margin-top:6px">${p.pod_at || ''}</div>
+    </div>` : ''}
+
+    <div class="panel panel-pad">
+      <h3 style="font-size:13px;color:var(--muted);margin-bottom:14px">Tracking history</h3>
+      <div class="timeline">
+        ${p.events.slice().reverse().map(ev => `
+          <div class="timeline-item">
+            <div class="t-status">${STATUS_LABELS[ev.status] || ev.status}</div>
+            <div class="t-meta">${ev.created_at}${ev.location ? ' · ' + ev.location : ''}</div>
+            ${ev.note ? `<div class="t-note">${ev.note}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+async function retryPay() {
+  try {
+    const res = await papi(`/parcels/${code}/pay`, { method: 'POST', body: JSON.stringify({}) });
+    toast(res.message || 'Check your phone', 'success');
+    if (res.checkout_request_id) pollPayment(res.checkout_request_id, () => load());
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+load();
+</script>
+</body>
+</html>

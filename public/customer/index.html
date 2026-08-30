@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Book a trip or send a parcel</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="public-shell">
+  <div id="nav"></div>
+
+  <div class="panel panel-pad" style="margin-bottom:20px">
+    <h1 style="font-size:24px;margin-bottom:4px">Where are you headed?</h1>
+    <div class="desc" style="color:var(--muted);font-size:13px;margin-bottom:20px">Pick your route and date to see available trips.</div>
+    <button type="button" class="btn-ghost btn-sm install-app-btn" style="display:none;margin-bottom:16px">&darr; Install App</button>
+
+    <form id="searchForm">
+      <div class="field-row">
+        <div class="field">
+          <label>From</label>
+          <select id="f_from" required><option value="">Select a stage…</option></select>
+        </div>
+        <div class="field">
+          <label>To</label>
+          <select id="f_to" required><option value="">Select a stage…</option></select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="f_date">
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%">Search trips</button>
+    </form>
+  </div>
+
+  <div id="results"></div>
+
+  <div class="panel panel-pad" style="text-align:center;margin-bottom:20px">
+    <div class="panel panel-pad" style="cursor:pointer;max-width:280px;margin:0 auto" onclick="window.location.href='/customer/parcel.html'">
+      <h3 style="font-size:15px;color:var(--text);margin-bottom:6px">Send a Parcel</h3>
+      <div style="color:var(--muted);font-size:12px">Book a pickup and pay online</div>
+    </div>
+  </div>
+
+  <div class="panel panel-pad" id="track">
+    <h3 style="font-size:13px;color:var(--muted);margin-bottom:14px">Already have a booking?</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <form id="ticketForm">
+        <div class="field">
+          <label>Trip booking reference</label>
+          <input id="ticketRef" placeholder="e.g. CC-4F82A1C0" required>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%">View my ticket</button>
+      </form>
+      <form id="trackForm">
+        <div class="field">
+          <label>Parcel tracking code</label>
+          <input id="trackCode" placeholder="e.g. PCL-9B21EE04" required>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%">Track my parcel</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="/customer/customer.js"></script>
+<script>
+document.getElementById('nav').innerHTML = publicNav();
+document.getElementById('f_date').value = new Date().toISOString().slice(0, 10);
+
+async function loadStages() {
+  const stages = await fetchStages();
+  const opts = '<option value="">Select a stage…</option>' + stages.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+  document.getElementById('f_from').innerHTML = opts;
+  document.getElementById('f_to').innerHTML = opts;
+}
+loadStages();
+
+function noTripsFoundHtml(from, to, date) {
+  return `
+    <div class="panel panel-pad" style="text-align:center;margin-bottom:20px">
+      <h3 style="font-size:15px;margin-bottom:6px">No trips found</h3>
+      <div style="color:var(--muted);font-size:13px">
+        We don't have a trip from <strong>${from}</strong> to <strong>${to}</strong> on <strong>${date}</strong> yet.
+      </div>
+      <div style="color:var(--muted);font-size:13px;margin-top:6px">Try a different date below, or reach us directly:</div>
+      ${supportContactHtml()}
+    </div>
+  `;
+}
+
+async function search() {
+  const from = document.getElementById('f_from').value;
+  const to = document.getElementById('f_to').value;
+  const date = document.getElementById('f_date').value;
+
+  const results = document.getElementById('results');
+  if (!from || !to) {
+    results.innerHTML = '<div class="panel panel-pad"><div class="empty-state">Choose both a From and To stage.</div></div>';
+    return;
+  }
+  if (from === to) {
+    results.innerHTML = '<div class="panel panel-pad"><div class="empty-state">From and To can\'t be the same place.</div></div>';
+    return;
+  }
+
+  const params = new URLSearchParams();
+  params.set('from', from);
+  params.set('to', to);
+  if (date) params.set('date', date);
+
+  results.innerHTML = '<div class="panel panel-pad"><div class="empty-state">Searching…</div></div>';
+  try {
+    const trips = await papi(`/trips?${params.toString()}`);
+    if (!trips.length) {
+      results.innerHTML = noTripsFoundHtml(from, to, date || 'any date');
+      return;
+    }
+    results.innerHTML = `<div class="panel" style="margin-bottom:20px">` + trips.map(t => `
+      <div class="trip-card" onclick="window.location.href='/customer/trip.html?id=${t.id}'">
+        <div>
+          <div class="route">${t.from_place} &rarr; ${t.destination}</div>
+          <div class="meta">${t.departure_date} · ${t.departure_time} · ${t.car_model}</div>
+        </div>
+        <div>
+          <div class="fare">${fmtMoney(t.fare_amount)}</div>
+          <div class="seats-left">${t.total_seats - t.seats_taken} seats left</div>
+        </div>
+      </div>
+    `).join('') + `</div>`;
+  } catch (err) {
+    results.innerHTML = `<div class="panel panel-pad"><div class="empty-state">${err.message}</div></div>`;
+  }
+}
+
+document.getElementById('searchForm').addEventListener('submit', (e) => { e.preventDefault(); search(); });
+
+document.getElementById('ticketForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const ref = document.getElementById('ticketRef').value.trim();
+  if (ref) window.location.href = `/customer/receipt.html?ref=${encodeURIComponent(ref)}`;
+});
+document.getElementById('trackForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = document.getElementById('trackCode').value.trim();
+  if (code) window.location.href = `/customer/track.html?code=${encodeURIComponent(code)}`;
+});
+</script>
+</body>
+</html>

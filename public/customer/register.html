@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Create account</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="public-shell">
+  <div id="nav"></div>
+  <div id="content"></div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" defer onload="initGoogleSignIn()"></script>
+<script src="/customer/customer.js"></script>
+<script>
+document.getElementById('nav').innerHTML = publicNav('CREATE ACCOUNT');
+
+// "Continue with Google" is optional — it only shows up once we know the server
+// has a GOOGLE_CLIENT_ID configured. Signing up and signing in via Google is the
+// same call on the backend (it creates the account the first time automatically).
+let googleReady = false;
+async function initGoogleSignIn() {
+  googleReady = true;
+  await maybeRenderGoogleButton();
+}
+async function maybeRenderGoogleButton() {
+  const slot = document.getElementById('googleBtn');
+  if (!slot || !googleReady || typeof google === 'undefined') return;
+  try {
+    const cfg = await papi('/config');
+    if (!cfg.google_client_id) return; // not configured on this server -- stay hidden
+    google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: handleGoogleCredential });
+    google.accounts.id.renderButton(slot, { theme: 'outline', size: 'large', width: 320 });
+  } catch { /* Google sign-in is optional; ignore failures */ }
+}
+async function handleGoogleCredential(response) {
+  const err = document.getElementById('registerError');
+  try {
+    const data = await capi('/google', { method: 'POST', body: JSON.stringify({ credential: response.credential }) });
+    setCustomerSession(data.token, data.customer);
+    window.location.href = '/customer/account.html';
+  } catch (e) {
+    if (err) { err.textContent = e.message; err.style.display = 'block'; }
+  }
+}
+
+if (getCustomer() && getCustomerToken()) {
+  window.location.href = '/customer/account.html';
+}
+
+document.getElementById('content').innerHTML = `
+  <div class="panel panel-pad" style="max-width:420px;margin:0 auto">
+    <h1 style="font-size:20px;margin-bottom:18px;text-align:center">Create account</h1>
+    <div id="googleBtn" style="display:flex;justify-content:center;margin-bottom:14px"></div>
+    <div class="hint" style="text-align:center;margin-bottom:14px">or use your phone number</div>
+
+    <form id="registerForm">
+      <div class="field">
+        <label>Full name</label>
+        <input id="r_name" required>
+      </div>
+      <div class="field">
+        <label>Phone number</label>
+        <input id="r_phone" placeholder="07XXXXXXXX" required>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        ${passwordFieldHtml('r_password', { required: true, autocomplete: 'new-password' })}
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%">Create account</button>
+      <div class="error-msg" id="registerError" style="display:none;margin-top:10px"></div>
+    </form>
+
+    <div class="hint" style="margin-top:16px;text-align:center">
+      Already have an account? <a href="/customer/login.html">Sign in</a>
+    </div>
+    <div class="hint" style="margin-top:6px;text-align:center">
+      Creating an account is optional &mdash; you can always book as a guest and look up a trip or parcel by its reference code.
+    </div>
+  </div>
+`;
+
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = document.getElementById('registerError');
+  err.style.display = 'none';
+  try {
+    const data = await capi('/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        full_name: document.getElementById('r_name').value.trim(),
+        phone: document.getElementById('r_phone').value.trim(),
+        password: document.getElementById('r_password').value,
+      }),
+    });
+    setCustomerSession(data.token, data.customer);
+    window.location.href = '/customer/account.html';
+  } catch (e2) { err.textContent = e2.message; err.style.display = 'block'; }
+});
+</script>
+</body>
+</html>

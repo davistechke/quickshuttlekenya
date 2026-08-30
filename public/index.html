@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Sign in</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+  <div class="login-shell">
+    <div class="panel login-card">
+      <div id="themeToggleSlot"></div>
+      <script>document.getElementById('themeToggleSlot').innerHTML = themeToggleHtml(false);</script>
+      <div class="brand">
+        <img class="logo-img" src="/logo.png" alt="Quick Shuttle logo">
+        <div class="mark">QUICK SHUTTLE</div>
+        <div class="sub">BOOKING SYSTEM</div>
+      </div>
+      <form id="loginForm">
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="username" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <div class="password-field">
+            <input type="password" id="password" autocomplete="current-password" required>
+            <button type="button" class="password-toggle" onclick="togglePasswordVisibility(this)" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%">Sign in</button>
+        <div class="error-msg" id="errorMsg" style="display:none"></div>
+      </form>
+      <div class="hint">Staff &amp; agent sign in. <a href="/">Book a trip or send a parcel instead &rarr;</a></div>
+      <button type="button" class="btn-ghost btn-sm install-app-btn" style="display:none;width:100%;margin-top:10px">Install App</button>
+      <div class="sidebar-copyright" style="margin-top:18px">&copy; <span id="loginYear"></span> Quick Shuttle. All rights reserved.</div>
+    </div>
+  </div>
+
+<script src="/js/app.js"></script>
+<script>
+  document.getElementById('loginYear').textContent = new Date().getFullYear();
+  if (getToken()) {
+    const u = getUser();
+    window.location.href = (u && u.role === 'admin') ? '/admin' : '/orders.html';
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errorMsg = document.getElementById('errorMsg');
+    errorMsg.style.display = 'none';
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    try {
+      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+      localStorage.setItem('carco_token', data.token);
+      localStorage.setItem('carco_user', JSON.stringify(data.user));
+      window.location.href = (data.user.role === 'admin') ? '/admin' : '/orders.html';
+    } catch (err) {
+      errorMsg.textContent = err.message;
+      errorMsg.style.display = 'block';
+    }
+  });
+</script>
+</body>
+</html>

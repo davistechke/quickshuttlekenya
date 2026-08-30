@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Contact Us</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="public-shell">
+  <div id="nav"></div>
+
+  <div class="panel panel-pad" style="margin-bottom:20px">
+    <h1 style="font-size:22px;margin-bottom:6px">Contact Us</h1>
+    <div style="color:var(--muted);font-size:13px;margin-bottom:20px">
+      Reach out to us for booking help, parcel questions, or anything else &mdash; we're happy to help.
+    </div>
+
+    <div class="receipt-row"><div class="k">Phone</div><div class="mono">0769 612 624</div></div>
+    <div class="receipt-row"><div class="k">WhatsApp</div><div class="mono">0769 612 624</div></div>
+    <div class="receipt-row"><div class="k">Email</div><div class="mono">support@quickshuttle.co.ke</div></div>
+    <div class="receipt-row"><div class="k">Hours</div><div>Every day, 6:00 AM &ndash; 9:00 PM</div></div>
+
+    <div style="margin-top:20px" id="contactButtons"></div>
+  </div>
+
+  <div class="panel panel-pad">
+    <h3 style="font-size:14px;color:var(--muted);margin-bottom:10px">Already have a booking?</h3>
+    <div style="color:var(--text);font-size:13px;margin-bottom:14px">
+      For the fastest help, have your trip booking reference or parcel tracking code ready when you
+      reach out &mdash; you can find both on your receipt.
+    </div>
+    <a class="btn btn-sm" href="/customer/index.html">Back to booking</a>
+  </div>
+</div>
+
+<script src="/customer/customer.js"></script>
+<script>
+document.getElementById('nav').innerHTML = publicNav('CONTACT US');
+document.getElementById('contactButtons').innerHTML = supportContactHtml();
+</script>
+</body>
+</html>

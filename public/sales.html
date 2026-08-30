@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Daily Sales</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+document.getElementById('shell').innerHTML = renderSidebar('sales') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Daily Sales</h1>
+        <div class="desc">Revenue and bookings for a given day</div>
+      </div>
+      <input type="date" id="dateFilter">
+    </div>
+    <div id="content"></div>
+  </main>
+`;
+
+async function load() {
+  const date = document.getElementById('dateFilter').value || todayStr();
+  document.getElementById('dateFilter').value = date;
+  const data = await api(`/sales/daily?date=${date}`);
+
+  document.getElementById('content').innerHTML = `
+    <div class="stat-grid">
+      <div class="stat"><div class="label">Total Revenue</div><div class="value">${fmtMoney(data.total_revenue)}</div></div>
+      <div class="stat"><div class="label">Total Bookings</div><div class="value">${data.total_bookings}</div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div class="panel">
+        <div class="panel-head"><h3>Revenue by Vehicle</h3></div>
+        ${renderTable(data.byVehicle, [
+          { k: 'car_model', label: 'Vehicle', cls: '' },
+          { k: 'number_plate', label: 'Plate', cls: 'mono' },
+          { k: 'bookings', label: 'Bookings', cls: 'mono' },
+          { k: 'revenue', label: 'Revenue', cls: 'mono', fmt: fmtMoney },
+        ])}
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Revenue by Route</h3></div>
+        ${renderTable(data.byRoute, [
+          { k: 'route', label: 'Route', cls: 'route', derive: r => `${r.from_place} → ${r.destination}` },
+          { k: 'bookings', label: 'Bookings', cls: 'mono' },
+          { k: 'revenue', label: 'Revenue', cls: 'mono', fmt: fmtMoney },
+        ])}
+      </div>
+    </div>
+  `;
+}
+
+function renderTable(rows, cols) {
+  if (!rows.length) return '<div class="empty-state">No sales recorded for this date.</div>';
+  return `
+    <table class="board">
+      <thead><tr>${cols.map(c => `<th>${c.label}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${rows.map(r => `<tr>${cols.map(c => {
+          const val = c.derive ? c.derive(r) : r[c.k];
+          return `<td class="${c.cls}">${c.fmt ? c.fmt(val) : val}</td>`;
+        }).join('')}</tr>`).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+document.getElementById('dateFilter').addEventListener('change', load);
+load();
+</script>
+</body>
+</html>

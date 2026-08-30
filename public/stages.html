@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Stages</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+const user = getUser();
+if (user.role !== 'admin') { window.location.href = '/orders.html'; }
+
+document.getElementById('shell').innerHTML = renderSidebar('stages') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Stages</h1>
+        <div class="desc">Add and manage the stages/depots your fleet and staff are attached to</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start">
+      <div class="panel">
+        <div class="panel-head"><h3>All Stages</h3></div>
+        <div id="stagesTableWrap"></div>
+      </div>
+
+      <div class="panel panel-pad">
+        <h3 style="font-size:13px;color:var(--muted);margin-bottom:14px">Add Stage</h3>
+        <form id="stageForm">
+          <div class="field"><label>Stage Name</label><input id="s_name" required placeholder="e.g. Nakuru Depot"></div>
+          <div class="field"><label>Location</label><input id="s_location" placeholder="e.g. Nakuru CBD, next to..."></div>
+          <div class="field"><label>Stage Phone Number</label><input id="s_phone" placeholder="07XXXXXXXX"></div>
+          <button type="submit" class="btn-primary" style="width:100%">Add Stage</button>
+        </form>
+      </div>
+    </div>
+  </main>
+`;
+
+async function loadStages() {
+  const stages = await api('/stages');
+  const wrap = document.getElementById('stagesTableWrap');
+  if (!stages.length) {
+    wrap.innerHTML = '<div class="empty-state">No stages yet. Add one using the form.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table class="board">
+      <thead><tr><th>Name</th><th>Location</th><th>Phone</th><th>Employees</th><th></th></tr></thead>
+      <tbody>
+        ${stages.map(s => `
+          <tr>
+            <td><input class="mono" value="${s.name || ''}" style="padding:5px 8px;font-size:12px" onchange="updateStage(${s.id}, 'name', this.value)"></td>
+            <td><input value="${s.location || ''}" placeholder="—" style="padding:5px 8px;font-size:12px" onchange="updateStage(${s.id}, 'location', this.value)"></td>
+            <td><input class="mono" value="${s.phone || ''}" placeholder="07XXXXXXXX" style="padding:5px 8px;font-size:12px" onchange="updateStage(${s.id}, 'phone', this.value)"></td>
+            <td class="mono">${s.employee_count}</td>
+            <td><button class="btn-sm btn-danger" onclick="deleteStage(${s.id})">Delete</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function updateStage(id, field, value) {
+  try {
+    await api(`/stages/${id}`, { method: 'PUT', body: JSON.stringify({ [field]: value }) });
+    toast('Stage updated', 'success');
+  } catch (err) { toast(err.message, 'error'); loadStages(); }
+}
+
+async function deleteStage(id) {
+  if (!confirm('Delete this stage? This only works if no employees are assigned to it.')) return;
+  try {
+    await api(`/stages/${id}`, { method: 'DELETE' });
+    toast('Stage deleted', 'success');
+    loadStages();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+document.getElementById('stageForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('/stages', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: document.getElementById('s_name').value,
+        location: document.getElementById('s_location').value,
+        phone: document.getElementById('s_phone').value,
+      })
+    });
+    toast('Stage added', 'success');
+    e.target.reset();
+    loadStages();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+loadStages();
+</script>
+</body>
+</html>

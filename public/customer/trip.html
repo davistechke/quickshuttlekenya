@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Book Trip</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="public-shell">
+  <div id="nav"></div>
+  <div id="content"><div class="empty-state">Loading trip…</div></div>
+</div>
+
+<script src="/customer/customer.js"></script>
+<script>
+document.getElementById('nav').innerHTML = publicNav('BOOK A SEAT');
+
+const tripId = new URLSearchParams(window.location.search).get('id');
+let trip = null;
+let stages = [];
+let selectedSeat = null;
+
+async function init() {
+  if (!tripId) { document.getElementById('content').innerHTML = '<div class="empty-state">No trip specified.</div>'; return; }
+  try {
+    trip = await papi(`/trips/${tripId}`);
+    try { stages = await papi('/stages'); } catch { stages = []; }
+    render();
+  } catch (err) {
+    document.getElementById('content').innerHTML = `<div class="empty-state">${err.message}</div>`;
+  }
+}
+
+function seatMapHtml() {
+  let html = '<div class="seat-map" id="seatMap">';
+  for (let i = 1; i <= trip.total_seats; i++) {
+    const taken = trip.takenSeats.includes(i);
+    const cls = taken ? 'taken' : (i === selectedSeat ? 'selected' : 'free');
+    html += `<div class="seat ${cls}" onclick="${taken ? '' : `pickSeat(${i})`}">${i}</div>`;
+  }
+  return html + '</div>';
+}
+
+function render() {
+  document.getElementById('content').innerHTML = `
+    <div class="panel panel-pad" style="margin-bottom:20px">
+      <div class="route" style="font-size:20px">${trip.from_place} &rarr; ${trip.destination}</div>
+      <div class="meta" style="margin-top:4px">${trip.departure_date} · ${trip.departure_time} · ${trip.car_model}</div>
+      <div class="fare" style="margin-top:10px;text-align:left;font-size:22px">${fmtMoney(trip.fare_amount)}</div>
+    </div>
+
+    <form id="bookForm">
+      <div class="panel panel-pad" style="margin-bottom:20px">
+        <h3 style="font-size:13px;color:var(--muted);margin-bottom:14px">Your details</h3>
+        <div class="field">
+          <label>Full name</label>
+          <input id="c_name" required>
+        </div>
+        <div class="field">
+          <label>M-Pesa phone number</label>
+          <input id="c_phone" placeholder="07XXXXXXXX" required>
+        </div>
+        <div class="field">
+          <label>Gender</label>
+          <select id="c_gender" required>
+            <option value="">Select…</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Boarding place</label>
+          <input id="c_boarding" list="stageList" value="${trip.from_place}">
+          <datalist id="stageList">${stages.map(s => `<option value="${s.name}">`).join('')}</datalist>
+        </div>
+      </div>
+
+      <div class="panel panel-pad" style="margin-bottom:20px">
+        <h3 style="font-size:13px;color:var(--muted);margin-bottom:10px">Choose your seat</h3>
+        ${seatMapHtml()}
+        <div style="display:flex;gap:16px;font-size:11px;color:var(--muted)">
+          <span><span class="seat free" style="display:inline-block;width:14px;height:14px;vertical-align:middle"></span> Available</span>
+          <span><span class="seat taken" style="display:inline-block;width:14px;height:14px;vertical-align:middle"></span> Taken</span>
+          <span><span class="seat selected" style="display:inline-block;width:14px;height:14px;vertical-align:middle"></span> Selected</span>
+        </div>
+      </div>
+
+      <div class="panel panel-pad">
+        <button type="submit" class="btn-primary" style="width:100%" ${selectedSeat ? '' : 'disabled'} id="payBtn">
+          ${selectedSeat ? `Pay ${fmtMoney(trip.fare_amount)} with M-Pesa` : 'Select a seat first'}
+        </button>
+      </div>
+    </form>
+  `;
+  document.getElementById('bookForm').addEventListener('submit', submitBooking);
+
+  // Pre-fill from the signed-in account, if any, to save a signed-in customer re-typing it.
+  const signedInCustomer = getCustomer();
+  if (signedInCustomer) {
+    document.getElementById('c_name').value = signedInCustomer.full_name || '';
+    document.getElementById('c_phone').value = signedInCustomer.phone || '';
+  }
+}
+
+function pickSeat(n) {
+  selectedSeat = n;
+  document.getElementById('seatMap').outerHTML = seatMapHtml();
+  const btn = document.getElementById('payBtn');
+  btn.disabled = false;
+  btn.textContent = `Pay ${fmtMoney(trip.fare_amount)} with M-Pesa`;
+}
+
+async function submitBooking(e) {
+  e.preventDefault();
+  const gender = document.getElementById('c_gender').value;
+  if (!gender) { toast('Please select a gender', 'error'); return; }
+  const btn = document.getElementById('payBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sending payment request…';
+  try {
+    const res = await papi('/bookings', {
+      method: 'POST',
+      body: JSON.stringify({
+        trip_id: trip.id,
+        customer_name: document.getElementById('c_name').value,
+        phone: document.getElementById('c_phone').value,
+        gender,
+        seat_number: selectedSeat,
+        boarding_place: document.getElementById('c_boarding').value,
+      }),
+    });
+    if (res.checkout_request_id) {
+      showWaiting(res.booking_ref, res.checkout_request_id);
+    } else {
+      // no STK sent (e.g. payment not configured) — still take them to the receipt/status page
+      toast(res.message || 'Booking saved', 'info');
+      window.location.href = `/customer/receipt.html?ref=${res.booking_ref}`;
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+    btn.disabled = false;
+    btn.textContent = `Pay ${fmtMoney(trip.fare_amount)} with M-Pesa`;
+  }
+}
+
+function showWaiting(ref, checkoutId) {
+  document.getElementById('content').innerHTML = `
+    <div class="panel panel-pad stk-wait">
+      <div class="spinner"></div>
+      <h3 style="font-size:15px;margin-bottom:8px">Check your phone</h3>
+      <div style="color:var(--muted);font-size:13px">Enter your M-Pesa PIN on the prompt sent to your phone to complete the booking.</div>
+    </div>
+  `;
+  pollPayment(checkoutId, (status) => {
+    if (status === 'success') window.location.href = `/customer/receipt.html?ref=${ref}`;
+    else if (status === 'failed') {
+      document.getElementById('content').innerHTML = `
+        <div class="panel panel-pad" style="text-align:center">
+          <h3 style="color:var(--red);font-size:15px;margin-bottom:8px">Payment failed</h3>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:16px">Your seat is still held for a short while — you can view it and retry payment.</div>
+          <button class="btn-primary" onclick="window.location.href='/customer/receipt.html?ref=${ref}'">View booking</button>
+        </div>
+      `;
+    } else {
+      document.getElementById('content').innerHTML = `
+        <div class="panel panel-pad" style="text-align:center">
+          <h3 style="font-size:15px;margin-bottom:8px">Still waiting on payment</h3>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:16px">We haven't heard back yet. You can check your booking or retry from there.</div>
+          <button class="btn-primary" onclick="window.location.href='/customer/receipt.html?ref=${ref}'">View booking</button>
+        </div>
+      `;
+    }
+  });
+}
+
+init();
+</script>
+</body>
+</html>

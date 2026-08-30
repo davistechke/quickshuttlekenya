@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; My Account</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="public-shell">
+  <div id="nav"></div>
+  <div id="content"></div>
+</div>
+
+<script src="/customer/customer.js"></script>
+<script>
+document.getElementById('nav').innerHTML = publicNav('MY ACCOUNT');
+
+async function renderDashboard() {
+  const c = getCustomer();
+  document.getElementById('content').innerHTML = `
+    <div class="panel panel-pad" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-size:15px;font-weight:600">${c.full_name}</div>
+        <div style="color:var(--muted);font-size:12px">${c.phone || c.email || ''}</div>
+      </div>
+      <button class="btn-ghost btn-sm" onclick="customerLogout()">Sign out</button>
+    </div>
+
+    <div class="panel" style="margin-bottom:20px">
+      <div class="panel-head"><h3>Book a New Trip</h3></div>
+      <div class="panel-pad">
+        <form id="acctSearchForm">
+          <div class="field-row">
+            <div class="field">
+              <label>From</label>
+              <select id="acct_from" required><option value="">Select a stage…</option></select>
+            </div>
+            <div class="field">
+              <label>To</label>
+              <select id="acct_to" required><option value="">Select a stage…</option></select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:14px">
+            <label>Date</label>
+            <input type="date" id="acct_date">
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%">Search trips</button>
+        </form>
+        <div id="acctResults" style="margin-top:16px"></div>
+      </div>
+    </div>
+
+    <div class="panel panel-pad" style="margin-bottom:20px;text-align:center">
+      <div class="panel panel-pad" style="cursor:pointer;max-width:280px;margin:0 auto" onclick="window.location.href='/customer/parcel.html'">
+        <h3 style="font-size:14px;color:var(--text);margin-bottom:4px">Send a Parcel</h3>
+        <div style="color:var(--muted);font-size:12px">Book a pickup and pay online</div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:20px">
+      <div class="panel-head"><h3>My Trips</h3></div>
+      <div id="tripsWrap" class="panel-pad"><div class="empty-state">Loading…</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>My Parcels</h3></div>
+      <div id="parcelsWrap" class="panel-pad"><div class="empty-state">Loading…</div></div>
+    </div>
+  `;
+
+  initAcctSearch();
+
+  try {
+    const bookings = await capi('/my-bookings');
+    const wrap = document.getElementById('tripsWrap');
+    wrap.className = '';
+    wrap.innerHTML = bookings.length ? bookings.map(b => `
+      <div class="trip-card" style="cursor:pointer;margin-bottom:10px" onclick="window.location.href='/customer/receipt.html?ref=${b.booking_ref}'">
+        <div class="route">${b.from_place} &rarr; ${b.destination}</div>
+        <div class="meta">${b.departure_date} · ${b.departure_time} · Seat ${b.seat_number}</div>
+        <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
+          <span class="badge badge-${b.payment_status}">${b.payment_status}</span>
+          <span class="mono">${fmtMoney(b.fare_amount)}</span>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">No trips booked yet.</div>';
+  } catch (err) {
+    document.getElementById('tripsWrap').innerHTML = `<div class="empty-state">${err.message}</div>`;
+  }
+
+  try {
+    const parcels = await capi('/my-parcels');
+    const wrap = document.getElementById('parcelsWrap');
+    wrap.className = '';
+    wrap.innerHTML = parcels.length ? parcels.map(p => `
+      <div class="trip-card" style="cursor:pointer;margin-bottom:10px" onclick="window.location.href='/customer/track.html?code=${p.tracking_code}'">
+        <div class="route">${p.pickup_place} &rarr; ${p.destination}</div>
+        <div class="meta">${p.tracking_code} · To ${p.receiver_name}</div>
+        <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
+          <span class="badge badge-${p.status}">${p.status}</span>
+          <span class="mono">${fmtMoney(p.fare_amount)}</span>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">No parcels sent yet.</div>';
+  } catch (err) {
+    document.getElementById('parcelsWrap').innerHTML = `<div class="empty-state">${err.message}</div>`;
+  }
+}
+
+// Lets a signed-in customer search and book a trip right from their account,
+// instead of having to leave to the general visitor booking page. Reuses the same
+// /api/public/trips search as the public site — bookings made from here are still
+// linked to the signed-in account because papi() attaches the customer's token.
+async function initAcctSearch() {
+  const stages = await fetchStages();
+  const opts = '<option value="">Select a stage…</option>' + stages.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+  document.getElementById('acct_from').innerHTML = opts;
+  document.getElementById('acct_to').innerHTML = opts;
+  document.getElementById('acct_date').value = new Date().toISOString().slice(0, 10);
+
+  document.getElementById('acctSearchForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const from = document.getElementById('acct_from').value;
+    const to = document.getElementById('acct_to').value;
+    const date = document.getElementById('acct_date').value;
+    const results = document.getElementById('acctResults');
+
+    if (!from || !to) { results.innerHTML = '<div class="empty-state">Choose both a From and To stage.</div>'; return; }
+    if (from === to) { results.innerHTML = '<div class="empty-state">From and To can&#39;t be the same place.</div>'; return; }
+
+    const params = new URLSearchParams();
+    params.set('from', from);
+    params.set('to', to);
+    if (date) params.set('date', date);
+
+    results.innerHTML = '<div class="empty-state">Searching…</div>';
+    try {
+      const trips = await papi(`/trips?${params.toString()}`);
+      if (!trips.length) {
+        results.innerHTML = `<div class="empty-state">No trips from <strong>${from}</strong> to <strong>${to}</strong> on <strong>${date || 'any date'}</strong> yet.</div>`;
+        return;
+      }
+      results.innerHTML = `<div class="panel">` + trips.map(t => `
+        <div class="trip-card" onclick="window.location.href='/customer/trip.html?id=${t.id}'">
+          <div>
+            <div class="route">${t.from_place} &rarr; ${t.destination}</div>
+            <div class="meta">${t.departure_date} · ${t.departure_time} · ${t.car_model}</div>
+          </div>
+          <div>
+            <div class="fare">${fmtMoney(t.fare_amount)}</div>
+            <div class="seats-left">${t.total_seats - t.seats_taken} seats left</div>
+          </div>
+        </div>
+      `).join('') + `</div>`;
+    } catch (err) {
+      results.innerHTML = `<div class="empty-state">${err.message}</div>`;
+    }
+  });
+}
+
+if (getCustomer() && getCustomerToken()) renderDashboard();
+else window.location.href = '/customer/login.html';
+</script>
+</body>
+</html>

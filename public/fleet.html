@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Fleet</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+const user = getUser();
+if (user.role !== 'admin') { window.location.href = '/orders.html'; }
+
+document.getElementById('shell').innerHTML = renderSidebar('fleet') + `
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Fleet</h1>
+        <div class="desc">Onboard cars with a registration number and driver phone, and assign them to a stage</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start">
+      <div class="panel">
+        <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center">
+          <h3>Fleet</h3>
+          <select id="fleetStageFilter" style="width:auto;padding:5px 8px;font-size:12px">
+            <option value="">All stages</option>
+          </select>
+        </div>
+        <div id="fleetTableWrap"></div>
+      </div>
+
+      <div class="panel panel-pad">
+        <h3 style="font-size:13px;color:var(--muted);margin-bottom:14px">Onboard a Car</h3>
+        <form id="vehicleForm">
+          <div class="field">
+            <label>Car Model</label>
+            <input id="v_model" required placeholder="e.g. Toyota Hiace">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Registration Number</label>
+              <input id="v_plate" required placeholder="e.g. KDA 123X">
+            </div>
+            <div class="field">
+              <label>Fleet Number</label>
+              <input id="v_fleet" required placeholder="e.g. FL-001">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Stage</label>
+              <select id="v_stage"><option value="">— None —</option></select>
+            </div>
+            <div class="field">
+              <label>Driver Phone Number</label>
+              <input id="v_contact" placeholder="07XXXXXXXX">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Total Seats</label>
+              <input type="number" id="v_seats" min="1" value="14" required>
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="v_status">
+                <option value="active">Active</option>
+                <option value="maintenance">Maintenance</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Car Photo (optional)</label>
+            <div class="photo-picker" id="photoPicker" onclick="document.getElementById('v_photo').click()">
+              <img id="photoPreview" style="display:none">
+              <div id="photoPickerHint">Tap to take a photo or choose one from your files</div>
+            </div>
+            <input type="file" id="v_photo" accept="image/*" capture="environment" style="display:none">
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%" id="vehicleSubmitBtn">Onboard Car</button>
+        </form>
+      </div>
+    </div>
+  </main>
+`;
+
+let stages = [];
+async function loadStages() {
+  stages = await api('/stages');
+  document.getElementById('v_stage').innerHTML =
+    '<option value="">— None —</option>' + stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  document.getElementById('fleetStageFilter').innerHTML =
+    '<option value="">All stages</option>' + stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+}
+
+async function loadFleet() {
+  const filter = document.getElementById('fleetStageFilter').value;
+  const vehicles = await api(`/fleet${filter ? `?stage_id=${filter}` : ''}`);
+  const wrap = document.getElementById('fleetTableWrap');
+  if (!vehicles.length) {
+    wrap.innerHTML = '<div class="empty-state">No vehicles yet. Onboard one using the form.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table class="board">
+      <thead><tr><th></th><th>Model</th><th>Reg. No.</th><th>Fleet No.</th><th>Stage</th><th>Driver Phone</th><th>Seats</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        ${vehicles.map(v => `
+          <tr>
+            <td>${v.photo_url ? `<img src="${v.photo_url}" class="fleet-thumb" alt="${v.car_model}">` : `<div class="fleet-thumb fleet-thumb-empty"></div>`}</td>
+            <td>${v.car_model}</td>
+            <td class="mono">${v.number_plate}</td>
+            <td class="mono">${v.fleet_number}</td>
+            <td>
+              <select onchange="assignVehicleStage(${v.id}, this.value)" style="width:auto;display:inline-block;padding:5px 8px;font-size:12px">
+                <option value="">— None —</option>
+                ${stages.map(s => `<option value="${s.id}" ${s.id === v.stage_id ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+            </td>
+            <td>
+              <input class="mono" value="${v.contact || ''}" placeholder="07XXXXXXXX"
+                     style="padding:5px 8px;font-size:12px"
+                     onchange="updateDriverPhone(${v.id}, this.value)">
+            </td>
+            <td class="mono">${v.total_seats}</td>
+            <td><span class="badge badge-${v.status}">${v.status}</span></td>
+            <td>
+              <select onchange="updateStatus(${v.id}, this.value)" style="width:auto;display:inline-block;padding:5px 8px;font-size:12px">
+                <option value="">Set status…</option>
+                <option value="active">Active</option>
+                <option value="maintenance">Maintenance</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function updateStatus(id, status) {
+  if (!status) return;
+  try {
+    await api(`/fleet/${id}`, { method: 'PUT', body: JSON.stringify({ status }) });
+    toast('Vehicle updated', 'success');
+    loadFleet();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function updateDriverPhone(id, phone) {
+  try {
+    await api(`/fleet/${id}`, { method: 'PUT', body: JSON.stringify({ contact: phone }) });
+    toast('Driver phone updated', 'success');
+  } catch (err) { toast(err.message, 'error'); loadFleet(); }
+}
+
+async function assignVehicleStage(id, stageId) {
+  try {
+    await api(`/fleet/${id}`, { method: 'PUT', body: JSON.stringify({ stage_id: stageId || null }) });
+    toast('Stage assigned', 'success');
+  } catch (err) { toast(err.message, 'error'); loadFleet(); }
+}
+
+document.getElementById('fleetStageFilter').addEventListener('change', loadFleet);
+
+let selectedPhotoFile = null;
+document.getElementById('v_photo').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  selectedPhotoFile = file;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = document.getElementById('photoPreview');
+    img.src = reader.result;
+    img.style.display = 'block';
+    document.getElementById('photoPickerHint').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+});
+
+async function uploadVehiclePhoto(file) {
+  const token = getToken();
+  const formData = new FormData();
+  formData.append('photo', file);
+  const res = await fetch('/api/fleet/photo', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` }, body: formData });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Photo upload failed');
+  return data.url;
+}
+
+document.getElementById('vehicleForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('vehicleSubmitBtn');
+  btn.disabled = true;
+  try {
+    let photo_url = null;
+    if (selectedPhotoFile) {
+      btn.textContent = 'Uploading photo…';
+      photo_url = await uploadVehiclePhoto(selectedPhotoFile);
+    }
+    btn.textContent = 'Onboard Car';
+    await api('/fleet', {
+      method: 'POST',
+      body: JSON.stringify({
+        car_model: document.getElementById('v_model').value,
+        number_plate: document.getElementById('v_plate').value,
+        fleet_number: document.getElementById('v_fleet').value,
+        stage_id: document.getElementById('v_stage').value || null,
+        contact: document.getElementById('v_contact').value,
+        total_seats: parseInt(document.getElementById('v_seats').value, 10),
+        status: document.getElementById('v_status').value,
+        photo_url,
+      })
+    });
+    toast('Car onboarded', 'success');
+    e.target.reset();
+    document.getElementById('v_seats').value = 14;
+    selectedPhotoFile = null;
+    document.getElementById('photoPreview').style.display = 'none';
+    document.getElementById('photoPickerHint').style.display = 'block';
+    loadFleet();
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Onboard Car';
+  }
+});
+
+(async function init() {
+  await loadStages();
+  loadFleet();
+})();
+</script>
+</body>
+</html>

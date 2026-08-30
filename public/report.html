@@ -40,6 +40,7 @@ document.getElementById('shell').innerHTML = renderSidebar('report') + `
   <main class="main">
     <div class="page-head no-print">
       <div>
+        ${pageBackBtn()}
         <h1>Vehicle Daily Report</h1>
         <div class="desc">A separate report for one car, one day, grouped by day/night boarding</div>
       </div>
@@ -49,7 +50,7 @@ document.getElementById('shell').innerHTML = renderSidebar('report') + `
       <div class="field-row">
         <div class="field">
           <label>Vehicle</label>
-          <input id="vehicleSearch" placeholder="Search by registration number…" style="margin-bottom:6px">
+          <input id="vehicleSearch" placeholder="Search by registration number…" style="margin-bottom:6px" autocomplete="off">
           <select id="vehicleSelect"><option value="">Loading vehicles…</option></select>
         </div>
         <div class="field">

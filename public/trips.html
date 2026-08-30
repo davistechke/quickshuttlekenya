@@ -34,7 +34,7 @@
         <form id="tripForm">
           <div class="field">
             <label>Vehicle</label>
-            <input id="f_vehicleSearch" placeholder="Search by registration number…" style="margin-bottom:6px">
+            <input id="f_vehicleSearch" placeholder="Search by registration number…" style="margin-bottom:6px" autocomplete="off">
             <select id="f_vehicle" required></select>
           </div>
           <div class="field-row">
@@ -75,6 +75,7 @@ document.getElementById('shell').innerHTML = renderSidebar('trips') + `
   <main class="main">
     <div class="page-head">
       <div>
+        ${pageBackBtn()}
         <h1>Trips</h1>
         <div class="desc">Schedule departures and manage vehicle assignments</div>
       </div>

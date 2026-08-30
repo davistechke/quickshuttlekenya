@@ -58,6 +58,17 @@ function boardingPeriodBadge(timeStr) {
   return `<span class="badge ${cls}">${period}</span>`;
 }
 
+// ---------- Back button (admin panel) ----------
+// Goes to the previous admin page in this tab's history; falls back to Orders
+// (the default landing page after login) if there isn't one.
+function goBackAdmin() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = '/orders';
+}
+function pageBackBtn() {
+  return `<button type="button" class="btn-ghost btn-sm page-back-btn" onclick="goBackAdmin()" aria-label="Go back" style="margin-bottom:10px;padding:5px 10px">&larr; Back</button>`;
+}
+
 // ---------- Sidebar render ----------
 function renderSidebar(active) {
   const user = getUser();

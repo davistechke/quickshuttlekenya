@@ -33,6 +33,7 @@ document.getElementById('shell').innerHTML = renderSidebar('fleet') + `
   <main class="main">
     <div class="page-head">
       <div>
+        ${pageBackBtn()}
         <h1>Fleet</h1>
         <div class="desc">Onboard cars with a registration number and driver phone, and assign them to a stage</div>
       </div>
@@ -43,7 +44,7 @@ document.getElementById('shell').innerHTML = renderSidebar('fleet') + `
         <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <h3>Fleet</h3>
           <div style="display:flex;gap:8px">
-            <input id="fleetSearch" placeholder="Search by registration number…" style="width:auto;padding:5px 8px;font-size:12px">
+            <input id="fleetSearch" placeholder="Search by registration number…" style="width:auto;padding:5px 8px;font-size:12px" autocomplete="off">
             <select id="fleetStageFilter" style="width:auto;padding:5px 8px;font-size:12px">
               <option value="">All stages</option>
             </select>

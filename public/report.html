@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Vehicle Daily Report</title>
+<title>Quick Shuttle | Vehicle Daily Report</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -41,7 +41,7 @@ document.getElementById('shell').innerHTML = renderSidebar('report') + `
     <div class="page-head no-print">
       <div>
         <h1>Vehicle Daily Report</h1>
-        <div class="desc">A separate report for one car, one day — grouped by day/night boarding</div>
+        <div class="desc">A separate report for one car, one day, grouped by day/night boarding</div>
       </div>
     </div>
 
@@ -49,6 +49,7 @@ document.getElementById('shell').innerHTML = renderSidebar('report') + `
       <div class="field-row">
         <div class="field">
           <label>Vehicle</label>
+          <input id="vehicleSearch" placeholder="Search by registration number…" style="margin-bottom:6px">
           <select id="vehicleSelect"><option value="">Loading vehicles…</option></select>
         </div>
         <div class="field">
@@ -65,16 +66,22 @@ document.getElementById('shell').innerHTML = renderSidebar('report') + `
 
 let vehicles = [];
 
+function renderVehicleSelectOptions(preselect) {
+  const sel = document.getElementById('vehicleSelect');
+  const term = document.getElementById('vehicleSearch').value.trim().toUpperCase();
+  const filtered = vehicles.filter(v => !term || v.number_plate.toUpperCase().includes(term));
+  sel.innerHTML = filtered.length
+    ? filtered.map(v => `<option value="${v.id}">${v.car_model} (${v.number_plate}, ${v.fleet_number})</option>`).join('')
+    : `<option value="">${term ? 'No match for that registration number' : 'No vehicles onboarded yet'}</option>`;
+  if (preselect && filtered.some(v => String(v.id) === preselect)) sel.value = preselect;
+}
+
 async function loadVehicles() {
   vehicles = await api('/fleet');
-  const sel = document.getElementById('vehicleSelect');
-  sel.innerHTML = vehicles.length
-    ? vehicles.map(v => `<option value="${v.id}">${v.car_model} — ${v.number_plate} (${v.fleet_number})</option>`).join('')
-    : '<option value="">No vehicles onboarded yet</option>';
-
   const params = new URLSearchParams(window.location.search);
   const preselect = params.get('vehicle_id');
-  if (preselect && vehicles.some(v => String(v.id) === preselect)) sel.value = preselect;
+  renderVehicleSelectOptions(preselect);
+  document.getElementById('vehicleSearch').addEventListener('input', () => renderVehicleSelectOptions());
 
   document.getElementById('dateFilter').value = params.get('date') || todayStr();
 }
@@ -103,7 +110,7 @@ function render(data) {
 
   document.getElementById('content').innerHTML = `
     <div class="panel panel-pad" style="margin-bottom:16px">
-      <h2 style="margin:0 0 4px 0">${v.car_model} — ${v.number_plate}</h2>
+      <h2 style="margin:0 0 4px 0">${v.car_model} (${v.number_plate})</h2>
       <div style="color:var(--muted);font-size:12px">Fleet No. ${v.fleet_number} &middot; Daily Report for ${data.date}</div>
     </div>
 
@@ -137,7 +144,7 @@ function renderTripGroup(trips) {
               <tr>
                 <td class="mono">${b.seat_number}</td>
                 <td>${b.customer_name}</td>
-                <td class="mono">${b.phone || '—'}</td>
+                <td class="mono">${b.phone || 'N/A'}</td>
                 <td>${b.boarding_place || t.from_place}</td>
                 <td class="mono">${fmtMoney(b.fare_amount)}</td>
                 <td><span class="badge badge-${b.payment_status}">${b.payment_status}</span></td>

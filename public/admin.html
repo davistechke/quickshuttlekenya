@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Dashboard</title>
+<title>Quick Shuttle | Dashboard</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -126,7 +126,7 @@ async function loadEmployeeSales() {
         ${employees.map(e => `
           <tr>
             <td>${e.full_name} <span class="badge badge-${e.role}" style="margin-left:6px">${e.role}</span></td>
-            <td>${e.stage_name || '—'}</td>
+            <td>${e.stage_name || 'N/A'}</td>
             <td class="mono">${e.trip_bookings}</td>
             <td class="mono">${e.parcel_bookings}</td>
             <td class="mono">${fmtMoney(e.total_revenue)}</td>
@@ -163,11 +163,11 @@ async function loadReceipts() {
               <td class="mono">${r.reference}</td>
               <td><span class="badge badge-${r.type === 'trip' ? 'scheduled' : 'booked'}">${r.type}</span></td>
               <td>${r.customer_name}${r.gender ? `<div style="color:var(--muted);font-size:11px;text-transform:capitalize">${r.gender}</div>` : ''}</td>
-              <td class="mono">${r.phone || '—'}</td>
+              <td class="mono">${r.phone || 'N/A'}</td>
               <td>${r.route}</td>
               <td class="mono">${fmtMoney(r.amount)}</td>
               <td><span class="badge badge-${r.payment_status}">${r.payment_status}</span></td>
-              <td class="mono">${r.mpesa_receipt || '—'}</td>
+              <td class="mono">${r.mpesa_receipt || 'N/A'}</td>
               <td class="mono">${(r.created_at || '').slice(0, 16).replace('T', ' ')}</td>
               <td>${r.payment_status === 'pending' ? `<button class="btn-sm" onclick="markRecordCash('${r.type}', ${r.id}, this)">Mark cash paid</button>` : ''}</td>
             </tr>

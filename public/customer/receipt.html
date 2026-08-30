@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Receipt</title>
+<title>Quick Shuttle | Receipt</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -43,8 +43,11 @@ async function load() {
 
 function render(b) {
   const paid = b.payment_status === 'paid';
+  const cancelled = b.payment_status === 'cancelled';
   const statusIcon = paid
     ? `<svg width="40" height="40" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" stroke="var(--green)" stroke-width="1.5"/><path d="M7.5 12.5l3 3 6-6.5" stroke="var(--green)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    : cancelled
+    ? `<svg width="40" height="40" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" stroke="var(--red)" stroke-width="1.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="var(--red)" stroke-width="1.8" stroke-linecap="round"/></svg>`
     : `<svg width="40" height="40" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" stroke="var(--blue)" stroke-width="1.5"/><path d="M12 7v5l3.2 2" stroke="var(--blue)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   document.getElementById('content').innerHTML = `
     <div class="panel panel-pad receipt-card">
@@ -54,6 +57,7 @@ function render(b) {
         <span class="badge badge-${b.payment_status}">${b.payment_status}</span>
         <div class="code">${b.booking_ref}</div>
         ${paid ? '<div style="color:var(--muted);font-size:12px">Show this reference when boarding</div>' : ''}
+        ${cancelled ? '<div style="color:var(--red);font-size:13px;margin-top:4px">Payment cancelled. Try again below.</div>' : ''}
       </div>
       <div class="receipt-row"><div class="k">Route</div><div>${b.from_place} &rarr; ${b.destination}</div></div>
       <div class="receipt-row"><div class="k">Date &amp; time</div><div>${b.departure_date} · ${b.departure_time}</div></div>
@@ -67,22 +71,39 @@ function render(b) {
       ${b.mpesa_receipt ? `<div class="receipt-row"><div class="k">M-Pesa receipt</div><div class="mono">${b.mpesa_receipt}</div></div>` : ''}
       ${paid ? `<button class="btn-primary no-print" style="width:100%;margin-top:18px" onclick="window.print()">Print / Save receipt</button>` : `
         <div class="no-print" style="margin-top:18px">
-          <button class="btn-primary" style="width:100%" onclick="retryPay()">Retry payment</button>
+          <div class="field" style="text-align:left;margin-bottom:10px">
+            <label>M-Pesa number to send the prompt to</label>
+            <input id="retryPhone" placeholder="07XXXXXXXX" value="${b.phone || ''}">
+          </div>
+          <button class="btn-primary" style="width:100%" onclick="retryPay()">${cancelled ? 'Try again' : 'Retry payment'}</button>
         </div>
       `}
       <div class="receipt-footer no-print">Quick Shuttle Booking System</div>
     </div>
   `;
+
+  // Print automatically the moment a payment goes through — but only right after it
+  // actually happens (flagged by trip.html/orders.html just before sending the user
+  // here), not on every later re-visit to look up an old, already-paid ticket.
+  if (paid && sessionStorage.getItem(`qs_autoprint_${ref}`)) {
+    sessionStorage.removeItem(`qs_autoprint_${ref}`);
+    setTimeout(() => window.print(), 400);
+  }
 }
 
 async function retryPay() {
+  const phoneInput = document.getElementById('retryPhone');
+  const phone = phoneInput ? phoneInput.value.trim() : '';
+  if (phoneInput && !phone) { toast('Enter an M-Pesa number to send the prompt to', 'error'); return; }
   try {
-    const res = await papi(`/bookings/${ref}/pay`, { method: 'POST', body: JSON.stringify({}) });
+    const res = await papi(`/bookings/${ref}/pay`, { method: 'POST', body: JSON.stringify({ phone: phone || undefined }) });
     toast(res.message || 'Check your phone', 'success');
     if (res.checkout_request_id) {
       pollPayment(res.checkout_request_id, (status) => {
-        if (status === 'success') load();
-        else toast('Payment ' + status, status === 'failed' ? 'error' : 'info');
+        if (status === 'success') { sessionStorage.setItem(`qs_autoprint_${ref}`, '1'); load(); }
+        else if (status === 'cancelled') { toast('Payment cancelled, try again', 'error'); load(); }
+        else if (status === 'failed') { toast('Payment failed, try again', 'error'); load(); }
+        else toast('Payment ' + status, 'info');
       });
     }
   } catch (err) { toast(err.message, 'error'); }

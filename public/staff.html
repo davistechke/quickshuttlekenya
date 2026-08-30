@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Staff Accounts</title>
+<title>Quick Shuttle | Staff Accounts</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -62,7 +62,7 @@ document.getElementById('shell').innerHTML = renderSidebar('staff') + `
             </div>
             <div class="field">
               <label>Stage</label>
-              <select id="u_stage"><option value="">— None —</option></select>
+              <select id="u_stage"><option value="">None</option></select>
             </div>
           </div>
           <div class="field"><label>Phone</label><input id="u_phone" placeholder="07XXXXXXXX"></div>
@@ -77,7 +77,7 @@ let stages = [];
 async function loadStages() {
   stages = await api('/stages');
   document.getElementById('u_stage').innerHTML =
-    '<option value="">— None —</option>' + stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    '<option value="">None</option>' + stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
 }
 
 async function loadUsers() {
@@ -95,7 +95,7 @@ async function loadUsers() {
             <td><span class="badge badge-${u.role}">${u.role}</span></td>
             <td>
               <select onchange="assignStage(${u.id}, this.value)" style="width:auto;display:inline-block;padding:5px 8px;font-size:12px">
-                <option value="">— None —</option>
+                <option value="">None</option>
                 ${stages.map(s => `<option value="${s.id}" ${s.id === u.stage_id ? 'selected' : ''}>${s.name}</option>`).join('')}
               </select>
             </td>

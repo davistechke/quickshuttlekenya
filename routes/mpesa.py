@@ -29,20 +29,20 @@ def callback():
     if not payment:
         return response
 
-    new_status = "success" if parsed["success"] else "failed"
+    new_status = parsed["outcome"]  # 'success' | 'cancelled' | 'failed'
     db.execute(
         "UPDATE payments SET status = ?, mpesa_receipt = ?, raw_callback = ?, updated_at = datetime('now') WHERE id = ?",
         (new_status, parsed.get("mpesa_receipt"), json.dumps(parsed.get("raw")), payment["id"]),
     )
 
     if payment["reference_type"] == "booking":
-        booking_status = "paid" if parsed["success"] else "failed"
+        booking_status = "paid" if parsed["success"] else ("cancelled" if parsed["cancelled"] else "failed")
         db.execute(
             "UPDATE bookings SET payment_status = ?, mpesa_receipt = ? WHERE id = ?",
             (booking_status, parsed.get("mpesa_receipt"), payment["reference_id"]),
         )
     elif payment["reference_type"] == "parcel":
-        parcel_status = "paid" if parsed["success"] else "failed"
+        parcel_status = "paid" if parsed["success"] else ("cancelled" if parsed["cancelled"] else "failed")
         db.execute(
             "UPDATE parcels SET payment_status = ?, mpesa_receipt = ?, updated_at = datetime('now') WHERE id = ?",
             (parcel_status, parsed.get("mpesa_receipt"), payment["reference_id"]),

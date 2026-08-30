@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Trips</title>
+<title>Quick Shuttle | Trips</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -34,6 +34,7 @@
         <form id="tripForm">
           <div class="field">
             <label>Vehicle</label>
+            <input id="f_vehicleSearch" placeholder="Search by registration number…" style="margin-bottom:6px">
             <select id="f_vehicle" required></select>
           </div>
           <div class="field-row">
@@ -94,12 +95,6 @@ let tripStages = [];
 
 async function loadVehicles() {
   vehicles = await api('/fleet');
-  const sel = document.getElementById('f_vehicle');
-  if (sel) {
-    sel.innerHTML = vehicles.filter(v => v.status === 'active').map(v =>
-      `<option value="${v.id}">${v.car_model} — ${v.number_plate} (${v.fleet_number})</option>`
-    ).join('') || '<option value="">No active vehicles — add one in Fleet</option>';
-  }
 }
 
 async function loadTripStages() {
@@ -150,14 +145,35 @@ async function cancelTrip(id) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
-function openModal() {
+let vehicleSearchTerm = '';
+function renderVehicleOptions() {
+  const sel = document.getElementById('f_vehicle');
+  if (!sel) return;
+  const term = vehicleSearchTerm.trim().toUpperCase();
+  const filtered = vehicles.filter(v => v.status === 'active' && (!term || v.number_plate.toUpperCase().includes(term)));
+  sel.innerHTML = filtered.map(v =>
+    `<option value="${v.id}">${v.car_model} (${v.number_plate}, ${v.fleet_number})</option>`
+  ).join('') || `<option value="">${term ? 'No match for that registration number' : 'No active vehicles, add one in Fleet'}</option>`;
+}
+
+async function openModal() {
   document.body.appendChild(document.getElementById('modalTpl').content.cloneNode(true));
   document.getElementById('f_date').value = todayStr();
   const stageOpts = '<option value="">Select a stage…</option>' + tripStages.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
   document.getElementById('f_from').innerHTML = stageOpts;
   document.getElementById('f_to').innerHTML = stageOpts;
-  if (!tripStages.length) toast('No stages set up yet — add one in Stages first', 'error');
+  if (!tripStages.length) toast('No stages set up yet, add one in Stages first', 'error');
   document.getElementById('tripForm').addEventListener('submit', submitTrip);
+
+  // Refresh vehicles from the server every time the modal opens, so a car onboarded
+  // in Fleet just now (even seconds ago, in another tab) shows up immediately.
+  const sel = document.getElementById('f_vehicle');
+  sel.innerHTML = '<option value="">Loading vehicles…</option>';
+  vehicleSearchTerm = '';
+  await loadVehicles();
+  renderVehicleOptions();
+  const search = document.getElementById('f_vehicleSearch');
+  if (search) search.addEventListener('input', (e) => { vehicleSearchTerm = e.target.value; renderVehicleOptions(); });
 }
 function closeModal() {
   const b = document.getElementById('modalBackdrop');
@@ -194,8 +210,8 @@ document.getElementById('dateFilter').addEventListener('change', loadTrips);
 loadTrips();
 
 // Auto-open the "New Trip" modal when arriving via ?new=1 (e.g. from the
-// Dashboard's Quick Actions menu), once vehicles & stages are loaded.
-Promise.all([loadVehicles(), loadTripStages()]).then(() => {
+// Dashboard's Quick Actions menu), once stages are loaded (openModal loads its own vehicles).
+loadTripStages().then(() => {
   if (new URLSearchParams(window.location.search).get('new') === '1') {
     openModal();
     history.replaceState(null, '', '/trips');

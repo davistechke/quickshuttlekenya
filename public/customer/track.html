@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Track Parcel</title>
+<title>Quick Shuttle | Track Parcel</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -62,7 +62,7 @@ function render(p) {
     ${p.status === 'delivered' ? `
     <div class="panel panel-pad" style="margin-bottom:20px;border-left:3px solid var(--green)">
       <h3 style="font-size:13px;color:var(--green);margin-bottom:8px">Proof of delivery</h3>
-      <div style="font-size:13px">Received by <strong>${p.pod_receiver_name || '—'}</strong></div>
+      <div style="font-size:13px">Received by <strong>${p.pod_receiver_name || 'N/A'}</strong></div>
       ${p.pod_note ? `<div style="color:var(--muted);font-size:12px;margin-top:4px">${p.pod_note}</div>` : ''}
       <div style="color:var(--muted);font-size:11px;margin-top:6px">${p.pod_at || ''}</div>
     </div>` : ''}

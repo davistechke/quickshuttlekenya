@@ -67,9 +67,17 @@ async function fetchStages() {
   try { return await papi('/stages'); } catch { return []; }
 }
 
+// Goes to the previous page in this tab's history; falls back to Home if there
+// isn't one (e.g. the page was opened directly, like from an SMS or bookmark).
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = '/';
+}
+
 function publicNav(title) {
   const c = getCustomer();
   const path = window.location.pathname;
+  const isHome = path === '/' || path === '/customer/index' || path === '/customer/index.html';
   const acctHref = c ? '/customer/account' : '/customer/login';
   const links = [
     { href: '/', label: 'Home', key: 'home' },
@@ -88,6 +96,11 @@ function publicNav(title) {
   return `
     <div class="public-nav">
       <div class="brand" style="border:none;padding:0;display:flex;flex-direction:row;align-items:center;gap:10px">
+        ${!isHome ? `
+          <button type="button" class="btn-ghost btn-sm public-back-btn" onclick="goBack()" aria-label="Go back" style="padding:6px 10px">
+            &larr; Back
+          </button>
+        ` : ''}
         <img class="logo-img" src="/logo.png" alt="Quick Shuttle logo" style="margin-bottom:0">
         <div>
           <div class="mark">QUICK SHUTTLE</div>
@@ -150,7 +163,7 @@ async function pollPayment(checkoutRequestId, onUpdate, { intervalMs = 3000, max
     attempts++;
     try {
       const res = await papi(`/payments/${checkoutRequestId}/status`);
-      if (res.status === 'success' || res.status === 'failed') {
+      if (res.status === 'success' || res.status === 'failed' || res.status === 'cancelled') {
         onUpdate(res.status, res.mpesa_receipt);
         return;
       }

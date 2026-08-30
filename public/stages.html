@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Stages</title>
+<title>Quick Shuttle | Stages</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -71,7 +71,7 @@ async function loadStages() {
         ${stages.map(s => `
           <tr>
             <td><input class="mono" value="${s.name || ''}" style="padding:5px 8px;font-size:12px" onchange="updateStage(${s.id}, 'name', this.value)"></td>
-            <td><input value="${s.location || ''}" placeholder="—" style="padding:5px 8px;font-size:12px" onchange="updateStage(${s.id}, 'location', this.value)"></td>
+            <td><input value="${s.location || ''}" placeholder="N/A" style="padding:5px 8px;font-size:12px" onchange="updateStage(${s.id}, 'location', this.value)"></td>
             <td><input class="mono" value="${s.phone || ''}" placeholder="07XXXXXXXX" style="padding:5px 8px;font-size:12px" onchange="updateStage(${s.id}, 'phone', this.value)"></td>
             <td class="mono">${s.employee_count}</td>
             <td><button class="btn-sm btn-danger" onclick="deleteStage(${s.id})">Delete</button></td>

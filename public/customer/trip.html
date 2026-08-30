@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Book Trip</title>
+<title>Quick Shuttle | Book Trip</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -168,12 +168,23 @@ function showWaiting(ref, checkoutId) {
     </div>
   `;
   pollPayment(checkoutId, (status) => {
-    if (status === 'success') window.location.href = `/customer/receipt?ref=${ref}`;
-    else if (status === 'failed') {
+    if (status === 'success') {
+      sessionStorage.setItem(`qs_autoprint_${ref}`, '1');
+      window.location.href = `/customer/receipt?ref=${ref}`;
+    }
+    else if (status === 'cancelled') {
+      document.getElementById('content').innerHTML = `
+        <div class="panel panel-pad" style="text-align:center">
+          <h3 style="color:var(--red);font-size:15px;margin-bottom:8px">Payment cancelled</h3>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:16px">You cancelled the M-Pesa prompt. Try again when you're ready. Your seat is still held for a short while.</div>
+          <button class="btn-primary" onclick="window.location.href='/customer/receipt?ref=${ref}'">Try again</button>
+        </div>
+      `;
+    } else if (status === 'failed') {
       document.getElementById('content').innerHTML = `
         <div class="panel panel-pad" style="text-align:center">
           <h3 style="color:var(--red);font-size:15px;margin-bottom:8px">Payment failed</h3>
-          <div style="color:var(--muted);font-size:13px;margin-bottom:16px">Your seat is still held for a short while — you can view it and retry payment.</div>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:16px">Your seat is still held for a short while. You can view it and retry payment.</div>
           <button class="btn-primary" onclick="window.location.href='/customer/receipt?ref=${ref}'">View booking</button>
         </div>
       `;

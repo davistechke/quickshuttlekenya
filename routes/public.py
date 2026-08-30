@@ -203,8 +203,8 @@ def retry_booking_payment(ref):
             reference_id=booking["id"],
         )
         db.execute(
-            "UPDATE bookings SET checkout_request_id = ?, payment_method = ?, payment_status = ? WHERE id = ?",
-            (stk["checkout_request_id"], "mpesa", "pending", booking["id"]),
+            "UPDATE bookings SET checkout_request_id = ?, payment_method = ?, payment_status = ?, phone = ? WHERE id = ?",
+            (stk["checkout_request_id"], "mpesa", "pending", phone, booking["id"]),
         )
         db.execute(
             """

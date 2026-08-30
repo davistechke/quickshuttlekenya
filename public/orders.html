@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Orders &amp; Boarding</title>
+<title>Quick Shuttle | Orders &amp; Boarding</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -48,7 +48,7 @@ async function init() {
   trips = await api('/trips?status=scheduled');
   const sel = document.getElementById('tripSelect');
   if (!trips.length) {
-    sel.innerHTML = '<option value="">No scheduled trips — create one on the Trips page</option>';
+    sel.innerHTML = '<option value="">No scheduled trips, create one on the Trips page</option>';
     document.getElementById('content').innerHTML = '<div class="panel"><div class="empty-state">No scheduled trips yet.</div></div>';
     return;
   }
@@ -109,7 +109,7 @@ function render() {
               <label class="pay-method-opt"><input type="radio" name="b_paymethod" value="mpesa"> M-Pesa prompt</label>
             </div>
             <div id="b_mpesaHint" style="display:none;color:var(--muted);font-size:12px;margin-top:6px">
-              Sends an STK push to the phone number above — the customer enters their M-Pesa PIN to pay.
+              Sends an STK push to the phone number above. The customer enters their M-Pesa PIN to pay.
             </div>
           </div>
           <button type="submit" class="btn-primary" style="width:100%" id="bookSubmitBtn">Confirm Booking</button>
@@ -159,7 +159,7 @@ function renderBoardingList(t) {
           <tr>
             <td class="mono">${b.seat_number}</td>
             <td>${b.customer_name}</td>
-            <td class="mono">${b.phone || '—'}</td>
+            <td class="mono">${b.phone || 'N/A'}</td>
             <td class="mono">${fmtMoney(b.fare_amount)}</td>
             <td>
               <span class="badge badge-${b.payment_status}">${b.payment_status}</span>
@@ -214,6 +214,7 @@ async function submitBooking(e) {
 
     if (paymentMethod === 'cash') {
       toast('Booking confirmed and paid in cash', 'success');
+      sessionStorage.setItem(`qs_autoprint_${res.booking_ref}`, '1');
       window.open(`/customer/receipt?ref=${res.booking_ref}`, '_blank');
       loadTrip(currentTrip.id);
       return;
@@ -225,15 +226,18 @@ async function submitBooking(e) {
       return;
     }
 
-    toast('M-Pesa prompt sent — waiting for the customer to pay…', 'info');
+    toast('M-Pesa prompt sent, waiting for the customer to pay…', 'info');
     loadTrip(currentTrip.id);
     if (res.checkout_request_id) {
       pollPaymentStaff(res.checkout_request_id, (status) => {
         if (status === 'success') {
           toast('Payment received', 'success');
+          sessionStorage.setItem(`qs_autoprint_${res.booking_ref}`, '1');
           window.open(`/customer/receipt?ref=${res.booking_ref}`, '_blank');
+        } else if (status === 'cancelled') {
+          toast('Payment cancelled by the customer, try again', 'error');
         } else if (status === 'failed') {
-          toast('Payment failed — you can mark it as cash instead', 'error');
+          toast('Payment failed, you can mark it as cash instead', 'error');
         }
         loadTrip(currentTrip.id);
       });
@@ -253,7 +257,7 @@ async function pollPaymentStaff(checkoutRequestId, onUpdate, { intervalMs = 3000
     attempts++;
     try {
       const res = await api(`/public/payments/${checkoutRequestId}/status`);
-      if (res.status === 'success' || res.status === 'failed') { onUpdate(res.status); return; }
+      if (res.status === 'success' || res.status === 'failed' || res.status === 'cancelled') { onUpdate(res.status); return; }
     } catch { /* keep polling */ }
     if (attempts >= maxAttempts) return;
     setTimeout(tick, intervalMs);

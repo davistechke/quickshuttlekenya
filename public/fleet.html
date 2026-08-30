@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quick Shuttle &mdash; Fleet</title>
+<title>Quick Shuttle | Fleet</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -40,11 +40,14 @@ document.getElementById('shell').innerHTML = renderSidebar('fleet') + `
 
     <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start">
       <div class="panel">
-        <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center">
+        <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <h3>Fleet</h3>
-          <select id="fleetStageFilter" style="width:auto;padding:5px 8px;font-size:12px">
-            <option value="">All stages</option>
-          </select>
+          <div style="display:flex;gap:8px">
+            <input id="fleetSearch" placeholder="Search by registration number…" style="width:auto;padding:5px 8px;font-size:12px">
+            <select id="fleetStageFilter" style="width:auto;padding:5px 8px;font-size:12px">
+              <option value="">All stages</option>
+            </select>
+          </div>
         </div>
         <div id="fleetTableWrap"></div>
       </div>
@@ -69,7 +72,7 @@ document.getElementById('shell').innerHTML = renderSidebar('fleet') + `
           <div class="field-row">
             <div class="field">
               <label>Stage</label>
-              <select id="v_stage"><option value="">— None —</option></select>
+              <select id="v_stage"><option value="">None</option></select>
             </div>
             <div class="field">
               <label>Driver Phone Number</label>
@@ -109,17 +112,28 @@ let stages = [];
 async function loadStages() {
   stages = await api('/stages');
   document.getElementById('v_stage').innerHTML =
-    '<option value="">— None —</option>' + stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    '<option value="">None</option>' + stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
   document.getElementById('fleetStageFilter').innerHTML =
     '<option value="">All stages</option>' + stages.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
 }
 
+let lastLoadedVehicles = [];
 async function loadFleet() {
   const filter = document.getElementById('fleetStageFilter').value;
-  const vehicles = await api(`/fleet${filter ? `?stage_id=${filter}` : ''}`);
+  lastLoadedVehicles = await api(`/fleet${filter ? `?stage_id=${filter}` : ''}`);
+  renderFleetTable();
+}
+
+function renderFleetTable() {
+  const search = document.getElementById('fleetSearch').value.trim().toUpperCase();
+  const vehicles = search
+    ? lastLoadedVehicles.filter(v => v.number_plate.toUpperCase().includes(search))
+    : lastLoadedVehicles;
   const wrap = document.getElementById('fleetTableWrap');
   if (!vehicles.length) {
-    wrap.innerHTML = '<div class="empty-state">No vehicles yet. Onboard one using the form.</div>';
+    wrap.innerHTML = search
+      ? '<div class="empty-state">No vehicle matches that registration number.</div>'
+      : '<div class="empty-state">No vehicles yet. Onboard one using the form.</div>';
     return;
   }
   wrap.innerHTML = `
@@ -134,7 +148,7 @@ async function loadFleet() {
             <td class="mono">${v.fleet_number}</td>
             <td>
               <select onchange="assignVehicleStage(${v.id}, this.value)" style="width:auto;display:inline-block;padding:5px 8px;font-size:12px">
-                <option value="">— None —</option>
+                <option value="">None</option>
                 ${stages.map(s => `<option value="${s.id}" ${s.id === v.stage_id ? 'selected' : ''}>${s.name}</option>`).join('')}
               </select>
             </td>
@@ -184,6 +198,7 @@ async function assignVehicleStage(id, stageId) {
 }
 
 document.getElementById('fleetStageFilter').addEventListener('change', loadFleet);
+document.getElementById('fleetSearch').addEventListener('input', renderFleetTable);
 
 let selectedPhotoFile = null;
 document.getElementById('v_photo').addEventListener('change', (e) => {

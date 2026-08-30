@@ -27,7 +27,7 @@
 <script>
 requireAuth();
 const user = getUser();
-if (user.role !== 'admin') { window.location.href = '/orders.html'; }
+if (user.role !== 'admin') { window.location.href = '/orders'; }
 
 document.getElementById('shell').innerHTML = renderSidebar('fleet') + `
   <main class="main">

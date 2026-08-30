@@ -150,7 +150,7 @@ async function submitBooking(e) {
     } else {
       // no STK sent (e.g. payment not configured) — still take them to the receipt/status page
       toast(res.message || 'Booking saved', 'info');
-      window.location.href = `/customer/receipt.html?ref=${res.booking_ref}`;
+      window.location.href = `/customer/receipt?ref=${res.booking_ref}`;
     }
   } catch (err) {
     toast(err.message, 'error');
@@ -168,13 +168,13 @@ function showWaiting(ref, checkoutId) {
     </div>
   `;
   pollPayment(checkoutId, (status) => {
-    if (status === 'success') window.location.href = `/customer/receipt.html?ref=${ref}`;
+    if (status === 'success') window.location.href = `/customer/receipt?ref=${ref}`;
     else if (status === 'failed') {
       document.getElementById('content').innerHTML = `
         <div class="panel panel-pad" style="text-align:center">
           <h3 style="color:var(--red);font-size:15px;margin-bottom:8px">Payment failed</h3>
           <div style="color:var(--muted);font-size:13px;margin-bottom:16px">Your seat is still held for a short while — you can view it and retry payment.</div>
-          <button class="btn-primary" onclick="window.location.href='/customer/receipt.html?ref=${ref}'">View booking</button>
+          <button class="btn-primary" onclick="window.location.href='/customer/receipt?ref=${ref}'">View booking</button>
         </div>
       `;
     } else {
@@ -182,7 +182,7 @@ function showWaiting(ref, checkoutId) {
         <div class="panel panel-pad" style="text-align:center">
           <h3 style="font-size:15px;margin-bottom:8px">Still waiting on payment</h3>
           <div style="color:var(--muted);font-size:13px;margin-bottom:16px">We haven't heard back yet. You can check your booking or retry from there.</div>
-          <button class="btn-primary" onclick="window.location.href='/customer/receipt.html?ref=${ref}'">View booking</button>
+          <button class="btn-primary" onclick="window.location.href='/customer/receipt?ref=${ref}'">View booking</button>
         </div>
       `;
     }

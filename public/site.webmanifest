@@ -3,7 +3,7 @@
   "name": "Quick Shuttle Booking System",
   "short_name": "Quick Shuttle",
   "description": "Book shuttle seats and send parcels with Quick Shuttle.",
-  "start_url": "/customer/index.html",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

@@ -12,7 +12,7 @@ function setCustomerSession(token, customer) {
 function customerLogout() {
   localStorage.removeItem('qs_customer_token');
   localStorage.removeItem('qs_customer');
-  window.location.href = '/customer/login.html';
+  window.location.href = '/customer/login';
 }
 
 async function papi(path, options = {}) {
@@ -70,21 +70,21 @@ async function fetchStages() {
 function publicNav(title) {
   const c = getCustomer();
   const path = window.location.pathname;
-  const acctHref = c ? '/customer/account.html' : '/customer/login.html';
+  const acctHref = c ? '/customer/account' : '/customer/login';
   const links = [
-    { href: '/customer/index.html', label: 'Home', key: 'home' },
-    { href: '/customer/parcel.html', label: 'Send a Parcel', key: 'parcel' },
-    { href: '/customer/index.html#track', label: 'Track a Parcel', key: 'track' },
+    { href: '/', label: 'Home', key: 'home' },
+    { href: '/customer/parcel', label: 'Send a Parcel', key: 'parcel' },
+    { href: '/#track', label: 'Track a Parcel', key: 'track' },
     { href: acctHref, label: c ? 'My Account' : 'Sign in / Register', key: 'account' },
-    { href: '/customer/about.html', label: 'About Us', key: 'about' },
-    { href: '/customer/contact.html', label: 'Contact Us', key: 'contact' },
+    { href: '/customer/about', label: 'About Us', key: 'about' },
+    { href: '/customer/contact', label: 'Contact Us', key: 'contact' },
   ];
-  const activeKey = path.includes('parcel.html') ? 'parcel'
-    : path.includes('track.html') ? 'track'
-    : path.includes('account.html') || path.includes('login.html') || path.includes('register.html') ? 'account'
-    : path.includes('about.html') ? 'about'
-    : path.includes('contact.html') ? 'contact'
-    : path.includes('index.html') || path === '/' ? 'home' : '';
+  const activeKey = path.includes('parcel') ? 'parcel'
+    : path.includes('track') ? 'track'
+    : path.includes('account') || path.includes('login') || path.includes('register') ? 'account'
+    : path.includes('about') ? 'about'
+    : path.includes('contact') ? 'contact'
+    : path.includes('index') || path === '/' ? 'home' : '';
   return `
     <div class="public-nav">
       <div class="brand" style="border:none;padding:0;display:flex;flex-direction:row;align-items:center;gap:10px">
@@ -167,8 +167,8 @@ function footerHtml() {
   return `
     <footer class="site-footer">
       <div class="site-footer-links">
-        <a href="/customer/about.html">About Us</a>
-        <a href="/customer/contact.html">Contact Us</a>
+        <a href="/customer/about">About Us</a>
+        <a href="/customer/contact">Contact Us</a>
       </div>
       <div class="site-footer-copy">&copy; ${year} Quick Shuttle. All rights reserved.</div>
     </footer>

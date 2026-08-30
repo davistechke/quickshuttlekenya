@@ -3,12 +3,12 @@
 // API calls (/api/*) always go to the network — never cached, since booking,
 // seat, and payment data must always be fresh.
 
-const CACHE_NAME = 'quick-shuttle-v4';
+const CACHE_NAME = 'quick-shuttle-v5';
 const APP_SHELL = [
-  '/', '/index.html',
-  '/customer/index.html', '/customer/search.html', '/customer/trip.html',
-  '/customer/parcel.html', '/customer/track.html', '/customer/receipt.html',
-  '/customer/about.html', '/customer/contact.html',
+  '/', '/login',
+  '/customer/search', '/customer/trip',
+  '/customer/parcel', '/customer/track', '/customer/receipt',
+  '/customer/about', '/customer/contact',
   '/customer/customer.js',
   '/css/style.css', '/js/app.js',
   '/favicon.ico', '/favicon-16x16.png', '/favicon-32x32.png',

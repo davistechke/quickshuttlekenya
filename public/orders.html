@@ -76,6 +76,7 @@ function render() {
     <div class="stat-grid">
       <div class="stat"><div class="label">Route</div><div class="value" style="font-size:16px">${t.from_place} → ${t.destination}</div></div>
       <div class="stat"><div class="label">Departure</div><div class="value" style="font-size:16px">${t.departure_date} · ${t.departure_time}</div></div>
+      <div class="stat"><div class="label">Boarding</div><div class="value" style="font-size:16px">${boardingPeriodBadge(t.departure_time)}</div></div>
       <div class="stat"><div class="label">Fare</div><div class="value">${fmtMoney(t.fare_amount)}</div></div>
       <div class="stat"><div class="label">Seats Filled</div><div class="value">${t.bookings.filter(b=>b.payment_status!=='cancelled').length}/${t.total_seats}</div></div>
     </div>
@@ -169,7 +170,7 @@ function renderBoardingList(t) {
               ${!b.boarded
                 ? `<button class="btn-sm" onclick="toggleBoard(${b.id}, true)">Check in</button>`
                 : `<button class="btn-sm btn-ghost" onclick="toggleBoard(${b.id}, false)">Undo</button>`}
-              <button class="btn-sm" onclick="window.open('/customer/receipt.html?ref=${b.booking_ref}', '_blank')">Receipt</button>
+              <button class="btn-sm" onclick="window.open('/customer/receipt?ref=${b.booking_ref}', '_blank')">Receipt</button>
               <button class="btn-sm btn-danger" onclick="cancelBooking(${b.id})">Cancel</button>
             </td>
           </tr>
@@ -213,7 +214,7 @@ async function submitBooking(e) {
 
     if (paymentMethod === 'cash') {
       toast('Booking confirmed and paid in cash', 'success');
-      window.open(`/customer/receipt.html?ref=${res.booking_ref}`, '_blank');
+      window.open(`/customer/receipt?ref=${res.booking_ref}`, '_blank');
       loadTrip(currentTrip.id);
       return;
     }
@@ -230,7 +231,7 @@ async function submitBooking(e) {
       pollPaymentStaff(res.checkout_request_id, (status) => {
         if (status === 'success') {
           toast('Payment received', 'success');
-          window.open(`/customer/receipt.html?ref=${res.booking_ref}`, '_blank');
+          window.open(`/customer/receipt?ref=${res.booking_ref}`, '_blank');
         } else if (status === 'failed') {
           toast('Payment failed — you can mark it as cash instead', 'error');
         }

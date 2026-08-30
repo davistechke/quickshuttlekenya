@@ -423,6 +423,8 @@ table.board .time {
 .badge-active { background: rgba(45,161,43,0.12); color: var(--green); }
 .badge-staff { background: rgba(124,144,166,0.15); color: var(--muted); }
 .badge-admin { background: rgba(3,157,224,0.12); color: var(--blue); }
+.badge-day { background: rgba(238,180,21,0.15); color: var(--yellow); }
+.badge-night { background: rgba(60,70,120,0.18); color: var(--blue); }
 
 /* ---------- Tracking timeline (parcels) ---------- */
 .timeline { position: relative; padding-left: 26px; margin-top: 4px; }
@@ -472,6 +474,20 @@ table.board .time {
   .sidebar, .public-nav, .public-menu-panel, .public-menu-btn, .no-print, .site-footer { display: none !important; }
   body { background: #fff; color: #000; }
   body::before { display: none !important; }
+}
+
+/* ---------- Booking receipt print size ---------- */
+/* Sized for a normal small thermal receipt roll (80mm), not a full sheet of paper —
+   narrow width, tight spacing, small type. .receipt-shell marks the wrapper on the
+   customer receipt page only, so this never affects other printed pages. */
+@media print {
+  @page { size: 80mm auto; margin: 3mm; }
+  .receipt-shell { max-width: 80mm; padding: 0; margin: 0; }
+  .receipt-card { border: none !important; box-shadow: none !important; padding: 6px 4px !important; border-radius: 0 !important; }
+  .receipt-logo { height: 18px; margin: 0 auto 8px auto; }
+  .receipt-box .code { font-size: 15px; margin: 6px 0; }
+  .receipt-row { font-size: 10px; padding: 4px 0; }
+  .receipt-footer { font-size: 7px; margin-top: 12px; }
 }
 
 /* ---------- Seat map (signature element for boarding) ---------- */
@@ -748,4 +764,9 @@ body.public-menu-open { overflow: hidden; }
   .modal { width: 92vw; }
 
   table.board { min-width: 560px; }
+
+  /* Any inline two-column grid (Add Staff/Vehicle/Stage forms, booking panel,
+     sales breakdown panels, etc.) collapses to one column on phones — otherwise
+     the second column (often the form itself) gets squeezed unusably narrow. */
+  .main [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
 }

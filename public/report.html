@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Shuttle &mdash; Vehicle Daily Report</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quick Shuttle">
+
+<link rel="stylesheet" href="/css/style.css">
+<script>(function(){var t=localStorage.getItem("qs_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<script src="/js/theme.js"></script>
+<style>
+  @media print {
+    .report-picker { display: none !important; }
+    .main { padding: 0 !important; }
+  }
+  .report-section-head {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    margin: 22px 0 8px 0; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+  }
+</style>
+</head>
+<body>
+<script src="/js/pwa.js"></script>
+<div class="app-shell" id="shell"></div>
+
+<script src="/js/app.js"></script>
+<script>
+requireAuth();
+document.getElementById('shell').innerHTML = renderSidebar('report') + `
+  <main class="main">
+    <div class="page-head no-print">
+      <div>
+        <h1>Vehicle Daily Report</h1>
+        <div class="desc">A separate report for one car, one day — grouped by day/night boarding</div>
+      </div>
+    </div>
+
+    <div class="panel panel-pad report-picker no-print" style="margin-bottom:20px">
+      <div class="field-row">
+        <div class="field">
+          <label>Vehicle</label>
+          <select id="vehicleSelect"><option value="">Loading vehicles…</option></select>
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="dateFilter">
+        </div>
+      </div>
+      <button class="btn-primary" style="width:100%" onclick="window.print()">Print This Report</button>
+    </div>
+
+    <div id="content"></div>
+  </main>
+`;
+
+let vehicles = [];
+
+async function loadVehicles() {
+  vehicles = await api('/fleet');
+  const sel = document.getElementById('vehicleSelect');
+  sel.innerHTML = vehicles.length
+    ? vehicles.map(v => `<option value="${v.id}">${v.car_model} — ${v.number_plate} (${v.fleet_number})</option>`).join('')
+    : '<option value="">No vehicles onboarded yet</option>';
+
+  const params = new URLSearchParams(window.location.search);
+  const preselect = params.get('vehicle_id');
+  if (preselect && vehicles.some(v => String(v.id) === preselect)) sel.value = preselect;
+
+  document.getElementById('dateFilter').value = params.get('date') || todayStr();
+}
+
+async function loadReport() {
+  const vehicleId = document.getElementById('vehicleSelect').value;
+  const date = document.getElementById('dateFilter').value || todayStr();
+  const content = document.getElementById('content');
+  if (!vehicleId) { content.innerHTML = '<div class="panel"><div class="empty-state">Select a vehicle to generate its report.</div></div>'; return; }
+
+  content.innerHTML = '<div class="panel"><div class="empty-state">Loading…</div></div>';
+  let data;
+  try {
+    data = await api(`/sales/daily/vehicle/${vehicleId}?date=${date}`);
+  } catch (err) {
+    content.innerHTML = `<div class="panel"><div class="empty-state">${err.message}</div></div>`;
+    return;
+  }
+  render(data);
+}
+
+function render(data) {
+  const v = data.vehicle;
+  const dayTrips = data.trips.filter(t => boardingPeriod(t.departure_time) === 'Day Boarding');
+  const nightTrips = data.trips.filter(t => boardingPeriod(t.departure_time) === 'Night Boarding');
+
+  document.getElementById('content').innerHTML = `
+    <div class="panel panel-pad" style="margin-bottom:16px">
+      <h2 style="margin:0 0 4px 0">${v.car_model} — ${v.number_plate}</h2>
+      <div style="color:var(--muted);font-size:12px">Fleet No. ${v.fleet_number} &middot; Daily Report for ${data.date}</div>
+    </div>
+
+    <div class="stat-grid" style="margin-bottom:8px">
+      <div class="stat"><div class="label">Total Trips</div><div class="value">${data.trips.length}</div></div>
+      <div class="stat"><div class="label">Total Bookings</div><div class="value">${data.total_bookings}</div></div>
+      <div class="stat"><div class="label">Total Revenue</div><div class="value">${fmtMoney(data.total_revenue)}</div></div>
+    </div>
+
+    <div class="report-section-head">Day Boarding &middot; 6:00 AM – 6:00 PM</div>
+    ${renderTripGroup(dayTrips)}
+
+    <div class="report-section-head">Night Boarding &middot; 6:00 PM – 7:00 AM</div>
+    ${renderTripGroup(nightTrips)}
+  `;
+}
+
+function renderTripGroup(trips) {
+  if (!trips.length) return '<div class="empty-state">No trips in this window.</div>';
+  return trips.map(t => `
+    <div class="panel" style="margin-bottom:14px">
+      <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h3>${t.from_place} → ${t.destination} · ${t.departure_time}</h3>
+        <div style="font-size:12px;color:var(--muted)">${t.bookings.length} passenger${t.bookings.length === 1 ? '' : 's'} · ${fmtMoney(t.revenue)}</div>
+      </div>
+      ${!t.bookings.length ? '<div class="empty-state">No passengers on this trip.</div>' : `
+        <table class="board">
+          <thead><tr><th>Seat</th><th>Passenger</th><th>Phone</th><th>Boarding Place</th><th>Fare</th><th>Payment</th></tr></thead>
+          <tbody>
+            ${t.bookings.map(b => `
+              <tr>
+                <td class="mono">${b.seat_number}</td>
+                <td>${b.customer_name}</td>
+                <td class="mono">${b.phone || '—'}</td>
+                <td>${b.boarding_place || t.from_place}</td>
+                <td class="mono">${fmtMoney(b.fare_amount)}</td>
+                <td><span class="badge badge-${b.payment_status}">${b.payment_status}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `}
+    </div>
+  `).join('');
+}
+
+document.getElementById('vehicleSelect').addEventListener('change', loadReport);
+document.getElementById('dateFilter').addEventListener('change', loadReport);
+
+(async function init() {
+  await loadVehicles();
+  loadReport();
+})();
+</script>
+</body>
+</html>

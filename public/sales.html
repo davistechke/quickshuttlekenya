@@ -53,12 +53,7 @@ async function load() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
       <div class="panel">
         <div class="panel-head"><h3>Revenue by Vehicle</h3></div>
-        ${renderTable(data.byVehicle, [
-          { k: 'car_model', label: 'Vehicle', cls: '' },
-          { k: 'number_plate', label: 'Plate', cls: 'mono' },
-          { k: 'bookings', label: 'Bookings', cls: 'mono' },
-          { k: 'revenue', label: 'Revenue', cls: 'mono', fmt: fmtMoney },
-        ])}
+        ${renderVehicleTable(data.byVehicle, date)}
       </div>
       <div class="panel">
         <div class="panel-head"><h3>Revenue by Route</h3></div>
@@ -69,6 +64,26 @@ async function load() {
         ])}
       </div>
     </div>
+  `;
+}
+
+function renderVehicleTable(rows, date) {
+  if (!rows.length) return '<div class="empty-state">No sales recorded for this date.</div>';
+  return `
+    <table class="board">
+      <thead><tr><th>Vehicle</th><th>Plate</th><th>Bookings</th><th>Revenue</th><th></th></tr></thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td>${r.car_model}</td>
+            <td class="mono">${r.number_plate}</td>
+            <td class="mono">${r.bookings}</td>
+            <td class="mono">${fmtMoney(r.revenue)}</td>
+            <td><button class="btn-sm" onclick="window.open('/report?vehicle_id=${r.vehicle_id}&date=${date}', '_blank')">Report</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
   `;
 }
 

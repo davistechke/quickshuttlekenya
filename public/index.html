@@ -56,7 +56,7 @@
   document.getElementById('loginYear').textContent = new Date().getFullYear();
   if (getToken()) {
     const u = getUser();
-    window.location.href = (u && u.role === 'admin') ? '/admin' : '/orders.html';
+    window.location.href = (u && u.role === 'admin') ? '/admin' : '/orders';
   }
 
   document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -69,7 +69,7 @@
       const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
       localStorage.setItem('carco_token', data.token);
       localStorage.setItem('carco_user', JSON.stringify(data.user));
-      window.location.href = (data.user.role === 'admin') ? '/admin' : '/orders.html';
+      window.location.href = (data.user.role === 'admin') ? '/admin' : '/orders';
     } catch (err) {
       errorMsg.textContent = err.message;
       errorMsg.style.display = 'block';

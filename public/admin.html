@@ -27,7 +27,7 @@
 <script>
 requireAuth();
 const user = getUser();
-if (user.role !== 'admin') { window.location.href = '/orders.html'; }
+if (user.role !== 'admin') { window.location.href = '/orders'; }
 
 document.getElementById('shell').innerHTML = renderSidebar('admin') + `
   <main class="main">
@@ -41,28 +41,28 @@ document.getElementById('shell').innerHTML = renderSidebar('admin') + `
           Quick Actions <span class="quick-menu-caret">&#9662;</span>
         </button>
         <div class="quick-menu-list" id="quickMenuList">
-          <div class="quick-menu-item" onclick="window.location.href='/fleet.html'">
+          <div class="quick-menu-item" onclick="window.location.href='/fleet'">
             <span class="quick-menu-icon">🚐</span>
             <div>
               <div class="quick-menu-title">Onboard Car</div>
               <div class="quick-menu-sub">Add a vehicle to the fleet</div>
             </div>
           </div>
-          <div class="quick-menu-item" onclick="window.location.href='/staff.html'">
+          <div class="quick-menu-item" onclick="window.location.href='/staff'">
             <span class="quick-menu-icon">🧑&#8205;💼</span>
             <div>
               <div class="quick-menu-title">Onboard Employee</div>
               <div class="quick-menu-sub">Create a staff account</div>
             </div>
           </div>
-          <div class="quick-menu-item" onclick="window.location.href='/stages.html'">
+          <div class="quick-menu-item" onclick="window.location.href='/stages'">
             <span class="quick-menu-icon">📍</span>
             <div>
               <div class="quick-menu-title">Onboard Stage</div>
               <div class="quick-menu-sub">Add a stop / stage</div>
             </div>
           </div>
-          <div class="quick-menu-item" onclick="window.location.href='/trips.html?new=1'">
+          <div class="quick-menu-item" onclick="window.location.href='/trips?new=1'">
             <span class="quick-menu-icon">🗓️</span>
             <div>
               <div class="quick-menu-title">Create Trip</div>

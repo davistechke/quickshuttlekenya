@@ -43,23 +43,39 @@ function fmtMoney(n) {
 function fmtTime(t) { return t; }
 function todayStr() { return new Date().toISOString().slice(0, 10); }
 
+// ---------- Boarding period ----------
+// Day boarding: 6:00 AM – 6:00 PM. Night boarding: 6:00 PM – 7:00 AM (wraps past midnight).
+function boardingPeriod(timeStr) {
+  if (!timeStr) return '';
+  const h = parseInt(String(timeStr).split(':')[0], 10);
+  if (Number.isNaN(h)) return '';
+  return (h >= 6 && h < 18) ? 'Day Boarding' : 'Night Boarding';
+}
+function boardingPeriodBadge(timeStr) {
+  const period = boardingPeriod(timeStr);
+  if (!period) return '';
+  const cls = period === 'Day Boarding' ? 'badge-day' : 'badge-night';
+  return `<span class="badge ${cls}">${period}</span>`;
+}
+
 // ---------- Sidebar render ----------
 function renderSidebar(active) {
   const user = getUser();
   if (!user) return '';
   const links = [
-    { href: '/orders.html', label: 'Orders & Boarding', key: 'orders' },
-    { href: '/trips.html', label: 'Trips', key: 'trips' },
-    { href: '/parcels.html', label: 'Parcels', key: 'parcels' },
-    { href: '/sales.html', label: 'Daily Sales', key: 'sales' },
+    { href: '/orders', label: 'Orders & Boarding', key: 'orders' },
+    { href: '/trips', label: 'Trips', key: 'trips' },
+    { href: '/parcels', label: 'Parcels', key: 'parcels' },
+    { href: '/sales', label: 'Daily Sales', key: 'sales' },
+    { href: '/report', label: 'Vehicle Report', key: 'report' },
   ];
   if (user.role === 'admin') {
     links.push(
       { href: '/admin', label: 'Dashboard', key: 'admin' },
-      { href: '/stages.html', label: 'Stages', key: 'stages' },
-      { href: '/staff.html', label: 'Staff Accounts', key: 'staff' },
-      { href: '/customers.html', label: 'Customer Accounts', key: 'customers' },
-      { href: '/fleet.html', label: 'Fleet', key: 'fleet' },
+      { href: '/stages', label: 'Stages', key: 'stages' },
+      { href: '/staff', label: 'Staff Accounts', key: 'staff' },
+      { href: '/customers', label: 'Customer Accounts', key: 'customers' },
+      { href: '/fleet', label: 'Fleet', key: 'fleet' },
     );
   }
   return `

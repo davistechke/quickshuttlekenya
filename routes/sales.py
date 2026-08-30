@@ -2,7 +2,7 @@ import datetime
 
 from flask import Blueprint, jsonify, request
 
-from db.database import get_db, rows_to_list
+from db.database import get_db, row_to_dict, rows_to_list
 from middleware.auth import require_auth_blueprint
 
 bp = Blueprint("sales", __name__, url_prefix="/api/sales")
@@ -29,7 +29,7 @@ def daily_summary():
 
     by_vehicle = db.execute(
         """
-        SELECT v.car_model, v.number_plate, v.fleet_number,
+        SELECT v.id AS vehicle_id, v.car_model, v.number_plate, v.fleet_number,
                COUNT(b.id) AS bookings, COALESCE(SUM(b.fare_amount), 0) AS revenue
         FROM bookings b
         JOIN trips t ON t.id = b.trip_id
@@ -56,6 +56,67 @@ def daily_summary():
 
     result = {"date": date, **dict(summary), "byVehicle": rows_to_list(by_vehicle), "byRoute": rows_to_list(by_route)}
     return jsonify(result)
+
+
+# Full passenger-level daily report for ONE vehicle — used to generate/print a
+# separate report per car rather than one combined sheet for the whole fleet.
+# ?date=YYYY-MM-DD (defaults to today)
+@bp.get("/daily/vehicle/<int:vehicle_id>")
+def daily_vehicle_report(vehicle_id):
+    date = request.args.get("date") or datetime.date.today().isoformat()
+    db = get_db()
+
+    vehicle = db.execute(
+        "SELECT id, car_model, number_plate, fleet_number FROM vehicles WHERE id = ?",
+        (vehicle_id,),
+    ).fetchone()
+    if not vehicle:
+        return jsonify({"error": "Vehicle not found"}), 404
+
+    trips = db.execute(
+        """
+        SELECT id, from_place, destination, departure_time, fare_amount, status
+        FROM trips WHERE vehicle_id = ? AND departure_date = ?
+        ORDER BY departure_time ASC
+        """,
+        (vehicle_id, date),
+    ).fetchall()
+
+    trip_ids = [t["id"] for t in trips]
+    bookings_by_trip = {}
+    if trip_ids:
+        placeholders = ",".join("?" * len(trip_ids))
+        rows = db.execute(
+            f"""
+            SELECT b.*, u.full_name as booked_by_name
+            FROM bookings b LEFT JOIN users u ON u.id = b.booked_by
+            WHERE b.trip_id IN ({placeholders}) AND b.payment_status != 'cancelled'
+            ORDER BY b.seat_number ASC
+            """,
+            trip_ids,
+        ).fetchall()
+        for r in rows:
+            bookings_by_trip.setdefault(r["trip_id"], []).append(row_to_dict(r))
+
+    result_trips = []
+    total_revenue = 0
+    total_bookings = 0
+    for t in trips:
+        bks = bookings_by_trip.get(t["id"], [])
+        revenue = sum(b["fare_amount"] for b in bks if b["payment_status"] == "paid")
+        total_revenue += revenue
+        total_bookings += len(bks)
+        result_trips.append({**dict(t), "bookings": bks, "revenue": revenue})
+
+    return jsonify(
+        {
+            "date": date,
+            "vehicle": dict(vehicle),
+            "trips": result_trips,
+            "total_bookings": total_bookings,
+            "total_revenue": total_revenue,
+        }
+    )
 
 
 # Sales over a date range, grouped by day - for charts (bookings + parcels combined)

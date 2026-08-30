@@ -117,7 +117,7 @@ async function loadTrips() {
   wrap.innerHTML = `
     <table class="board">
       <thead><tr>
-        <th>Route</th><th>Date</th><th>Time</th><th>Vehicle</th><th>Fare</th><th>Seats</th><th>Status</th><th></th>
+        <th>Route</th><th>Date</th><th>Time</th><th>Boarding</th><th>Vehicle</th><th>Fare</th><th>Seats</th><th>Status</th><th></th>
       </tr></thead>
       <tbody>
         ${trips.map(t => `
@@ -125,12 +125,13 @@ async function loadTrips() {
             <td class="route">${t.from_place} → ${t.destination}</td>
             <td class="mono">${t.departure_date}</td>
             <td class="time">${t.departure_time}</td>
+            <td>${boardingPeriodBadge(t.departure_time)}</td>
             <td>${t.car_model}<br><span style="color:var(--muted);font-size:11px">${t.number_plate}</span></td>
             <td class="mono">${fmtMoney(t.fare_amount)}</td>
             <td class="mono">${t.seats_booked}/${t.total_seats}</td>
             <td><span class="badge badge-${t.status}">${t.status}</span></td>
             <td>
-              <button class="btn-sm" onclick="window.location.href='/orders.html?trip=${t.id}'">Book / Board</button>
+              <button class="btn-sm" onclick="window.location.href='/orders?trip=${t.id}'">Book / Board</button>
               ${t.status === 'scheduled' ? `<button class="btn-sm btn-danger" onclick="cancelTrip(${t.id})">Cancel</button>` : ''}
             </td>
           </tr>
@@ -197,7 +198,7 @@ loadTrips();
 Promise.all([loadVehicles(), loadTripStages()]).then(() => {
   if (new URLSearchParams(window.location.search).get('new') === '1') {
     openModal();
-    history.replaceState(null, '', '/trips.html');
+    history.replaceState(null, '', '/trips');
   }
 });
 </script>

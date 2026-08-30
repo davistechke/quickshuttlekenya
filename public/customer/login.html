@@ -53,14 +53,14 @@ async function handleGoogleCredential(response) {
   try {
     const data = await capi('/google', { method: 'POST', body: JSON.stringify({ credential: response.credential }) });
     setCustomerSession(data.token, data.customer);
-    window.location.href = '/customer/account.html';
+    window.location.href = '/customer/account';
   } catch (e) {
     if (err) { err.textContent = e.message; err.style.display = 'block'; }
   }
 }
 
 if (getCustomer() && getCustomerToken()) {
-  window.location.href = '/customer/account.html';
+  window.location.href = '/customer/account';
 }
 
 document.getElementById('content').innerHTML = `
@@ -83,7 +83,7 @@ document.getElementById('content').innerHTML = `
     </form>
 
     <div class="hint" style="margin-top:16px;text-align:center">
-      Don&rsquo;t have an account? <a href="/customer/register.html">Create one</a>
+      Don&rsquo;t have an account? <a href="/customer/register">Create one</a>
     </div>
     <div class="hint" style="margin-top:6px;text-align:center">
       Creating an account is optional &mdash; you can always book as a guest and look up a trip or parcel by its reference code.
@@ -101,7 +101,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
       body: JSON.stringify({ phone: document.getElementById('l_phone').value.trim(), password: document.getElementById('l_password').value }),
     });
     setCustomerSession(data.token, data.customer);
-    window.location.href = '/customer/account.html';
+    window.location.href = '/customer/account';
   } catch (e2) { err.textContent = e2.message; err.style.display = 'block'; }
 });
 </script>

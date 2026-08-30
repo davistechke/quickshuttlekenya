@@ -105,7 +105,7 @@ document.getElementById('parcelForm').addEventListener('submit', async (e) => {
       showWaiting(res.tracking_code, res.checkout_request_id);
     } else {
       toast(res.message || 'Parcel booked', 'info');
-      window.location.href = `/customer/track.html?code=${res.tracking_code}`;
+      window.location.href = `/customer/track?code=${res.tracking_code}`;
     }
   } catch (err) {
     toast(err.message, 'error');
@@ -123,7 +123,7 @@ function showWaiting(code, checkoutId) {
     </div>
   `;
   pollPayment(checkoutId, (status) => {
-    window.location.href = `/customer/track.html?code=${code}`;
+    window.location.href = `/customer/track?code=${code}`;
   });
 }
 </script>

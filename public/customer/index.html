@@ -51,7 +51,7 @@
   <div id="results"></div>
 
   <div class="panel panel-pad" style="text-align:center;margin-bottom:20px">
-    <div class="panel panel-pad" style="cursor:pointer;max-width:280px;margin:0 auto" onclick="window.location.href='/customer/parcel.html'">
+    <div class="panel panel-pad" style="cursor:pointer;max-width:280px;margin:0 auto" onclick="window.location.href='/customer/parcel'">
       <h3 style="font-size:15px;color:var(--text);margin-bottom:6px">Send a Parcel</h3>
       <div style="color:var(--muted);font-size:12px">Book a pickup and pay online</div>
     </div>
@@ -132,7 +132,7 @@ async function search() {
       return;
     }
     results.innerHTML = `<div class="panel" style="margin-bottom:20px">` + trips.map(t => `
-      <div class="trip-card" onclick="window.location.href='/customer/trip.html?id=${t.id}'">
+      <div class="trip-card" onclick="window.location.href='/customer/trip?id=${t.id}'">
         <div>
           <div class="route">${t.from_place} &rarr; ${t.destination}</div>
           <div class="meta">${t.departure_date} · ${t.departure_time} · ${t.car_model}</div>
@@ -153,12 +153,12 @@ document.getElementById('searchForm').addEventListener('submit', (e) => { e.prev
 document.getElementById('ticketForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const ref = document.getElementById('ticketRef').value.trim();
-  if (ref) window.location.href = `/customer/receipt.html?ref=${encodeURIComponent(ref)}`;
+  if (ref) window.location.href = `/customer/receipt?ref=${encodeURIComponent(ref)}`;
 });
 document.getElementById('trackForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const code = document.getElementById('trackCode').value.trim();
-  if (code) window.location.href = `/customer/track.html?code=${encodeURIComponent(code)}`;
+  if (code) window.location.href = `/customer/track?code=${encodeURIComponent(code)}`;
 });
 </script>
 </body>
